@@ -41,6 +41,22 @@
         user-select: none;
       }
       #start-vr:hover { background: rgba(0, 170, 255, 0.2); }
+      #start-inline-stereo {
+        position: fixed;
+        top: 12px;
+        right: 264px;
+        z-index: 100;
+        padding: 8px 16px;
+        background: rgba(30, 30, 30, 0.85);
+        color: #aa00ff;
+        border: 1px solid #aa00ff;
+        border-radius: 6px;
+        font-family: monospace;
+        font-size: 13px;
+        cursor: pointer;
+        user-select: none;
+      }
+      #start-inline-stereo:hover { background: rgba(170, 0, 255, 0.2); }
       #button-status {
         position: fixed;
         top: 52px;
@@ -58,6 +74,7 @@
     <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
     <button id="toggle-imgui" onclick="toggleImGui()">Debug UI (F3)</button>
     <button id="start-vr" onclick="startVR()">Enter VR</button>
+    <button id="start-inline-stereo" onclick="startInlineStereo()">Inline Stereo</button>
     <span id="button-status" role="status" aria-live="polite"></span>
     <script>
       var canvasElement = document.getElementById("canvas");
