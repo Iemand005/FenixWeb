@@ -120,8 +120,10 @@ mergeInto(LibraryManager.library, {
       fail('WebXR unavailable: no WebGL context found (checked Module.ctx/preinitializedWebGLContext/GL.currentContext/canvas).');
       return;
     }
-    if (typeof gl['makeXRCompatible'] !== 'function') {
-      warn('RequestSession: selected GL context has no makeXRCompatible; attempting session anyway', { selected: glSource, glConstructor: gl && gl.constructor ? gl.constructor.name : undefined });
+    var makeXRCompatible = gl['makeXRCompatible'];
+    if (typeof makeXRCompatible !== 'function') {
+      fail('WebXR unavailable: selected WebGL context does not expose makeXRCompatible().');
+      return;
     }
     state.gl = gl;
     state.prevButtons = 0;
@@ -138,19 +140,14 @@ mergeInto(LibraryManager.library, {
         inputSources: session && session['inputSources'] ? session['inputSources'].length : undefined
       });
       state.session = session;
-      if (typeof gl['makeXRCompatible'] === 'function') {
-        log('RequestSession: calling gl.makeXRCompatible()');
-        return gl['makeXRCompatible']().then(function() {
-          log('RequestSession: makeXRCompatible resolved');
-          return { session: session, gl: gl };
-        }).catch(function(makeXRError) {
-          warn('RequestSession: makeXRCompatible failed, continuing anyway', makeXRError);
-          // Some browsers/context combos already satisfy XR compatibility; continue.
-          return { session: session, gl: gl };
-        });
-      }
-      warn('RequestSession: skipping makeXRCompatible (function missing on selected context)');
-      return { session: session, gl: gl };
+      log('RequestSession: calling gl.makeXRCompatible()');
+      return Promise.resolve(makeXRCompatible.call(gl)).then(function() {
+        log('RequestSession: makeXRCompatible resolved');
+        return { session: session, gl: gl };
+      }, function(makeXRError) {
+        warn('RequestSession: makeXRCompatible failed', makeXRError);
+        throw makeXRError;
+      });
     }).then(function(result) {
       var session = result.session;
       var gl = result.gl;

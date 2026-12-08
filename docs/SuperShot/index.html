@@ -169,39 +169,42 @@
         var glSource = null;
         for (var i = 0; i < candidates.length; ++i) {
           var c = candidates[i];
-          var hasMake = !!(c.value && typeof c.value.makeXRCompatible === 'function');
+          var hasMake = !!(c.value && typeof c.value['makeXRCompatible'] === 'function');
           logWebXR('shim: GL candidate', { name: c.name, hasMakeXRCompatible: hasMake, ctor: c.value && c.value.constructor ? c.value.constructor.name : undefined });
           if (!gl) { gl = c.value; glSource = c.name; }
           if (hasMake) { gl = c.value; glSource = c.name; break; }
         }
-        logWebXR('shim: selected GL context', { source: glSource, found: !!gl, hasMakeXRCompatible: !!(gl && gl.makeXRCompatible) });
+        logWebXR('shim: selected GL context', { source: glSource, found: !!gl, hasMakeXRCompatible: !!(gl && gl['makeXRCompatible']) });
         if (!gl) { fail('WebXR unavailable: no WebGL context found.'); return; }
+        var makeXRCompatible = gl['makeXRCompatible'];
+        if (typeof makeXRCompatible !== 'function') {
+          fail('WebXR unavailable: selected WebGL context does not expose makeXRCompatible().');
+          return;
+        }
 
         state.requesting = true;
-        logWebXR('shim: checking immersive-vr support before request');
-        navigator.xr.isSessionSupported('immersive-vr').then(function (supported) {
-          logWebXR('shim: immersive-vr supported =', supported);
-          if (!supported) throw Object.assign(new Error('immersive-vr session not supported by this browser/device'), { name: 'NotSupportedError' });
-          if (typeof gl.makeXRCompatible === 'function') {
-            logWebXR('shim: calling makeXRCompatible()');
-            return gl.makeXRCompatible().then(function () {
-              logWebXR('shim: makeXRCompatible resolved');
-            }).catch(function (e) {
-              warnWebXR('shim: makeXRCompatible failed, continuing', e);
-            });
-          }
-          warnWebXR('shim: makeXRCompatible missing on selected context; continuing');
-        }).then(function () {
+        var sessionRequest;
+        try {
           logWebXR('shim: calling navigator.xr.requestSession(immersive-vr)');
-          return navigator.xr.requestSession('immersive-vr', {
+          sessionRequest = navigator.xr.requestSession('immersive-vr', {
             optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'layers']
           });
-        }).then(function (session) {
+        } catch (error) {
+          fail('WebXR start failed (' + (error.name || 'Error') + '): ' + (error.message || String(error)), error);
+          return;
+        }
+        Promise.resolve(sessionRequest).then(function (session) {
           logWebXR('shim: session created', { visibilityState: session.visibilityState, inputSources: session.inputSources ? session.inputSources.length : 0 });
           state.session = session;
           state.gl = gl;
           state.prevButtons = 0;
           state.prevGrip = 0;
+          logWebXR('shim: calling makeXRCompatible()');
+          return Promise.resolve(makeXRCompatible.call(gl)).then(function () {
+            logWebXR('shim: makeXRCompatible resolved');
+            return session;
+          });
+        }).then(function (session) {
           session.addEventListener('end', function () {
             logWebXR('shim: session end event');
             state.session = null;
