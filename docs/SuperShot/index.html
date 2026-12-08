@@ -48,6 +48,7 @@
           print: (...e) => console.log(...e),
           printErr: (...e) => console.error(...e),
           canvas: canvasElement,
+          webglContextAttributes: { xrCompatible: true },
           setStatus: (text) => {
             if (text) console.log(text);
           },
