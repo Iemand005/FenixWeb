@@ -237,7 +237,13 @@
               if (!state.session) return;
               state.session.requestAnimationFrame(state.onFrame);
               var pose = frame.getViewerPose(refSpace);
-              if (!pose || !state.layer) return;
+              if (!pose || !state.layer) {
+                if (!state._poseWarningLogged) {
+                  state._poseWarningLogged = true;
+                  warnWebXR('shim: XR frame has no viewer pose or layer', { hasPose: !!pose, hasLayer: !!state.layer });
+                }
+                return;
+              }
               var views = pose.views;
               var needed = 83;
               if (!state.framePtr || state.frameCapacity < needed) {
@@ -296,11 +302,34 @@
               var vp1 = views.length > 1 ? state.layer.getViewport(views[1]) : vp0;
               f[75]=vp0.x; f[76]=vp0.y; f[77]=vp0.width; f[78]=vp0.height;
               f[79]=vp1.x; f[80]=vp1.y; f[81]=vp1.width; f[82]=vp1.height;
+              if (!state._framePacketLogged) {
+                state._framePacketLogged = true;
+                logWebXR('shim: first XR frame packet', {
+                  views: views.length,
+                  count: needed,
+                  leftFov: Array.prototype.slice.call(f, 17, 21),
+                  rightFov: Array.prototype.slice.call(f, 31, 35),
+                  leftViewport: [vp0.x, vp0.y, vp0.width, vp0.height],
+                  rightViewport: [vp1.x, vp1.y, vp1.width, vp1.height]
+                });
+              }
               var heap = m.HEAPF32;
               if (!heap) { if (!state._heapWarned) { state._heapWarned = true; warnWebXR('shim: HEAPF32 missing'); } return; }
               heap.set(f, state.framePtr >> 2);
               gl.bindFramebuffer(gl.FRAMEBUFFER, state.layer.framebuffer);
-              if (typeof m._FE_WebXR_OnFrame === 'function') m._FE_WebXR_OnFrame(state.framePtr, needed);
+              if (typeof m._FE_WebXR_OnFrame === 'function') {
+                m._FE_WebXR_OnFrame(state.framePtr, needed);
+                if (!state._frameCallbackLogged) {
+                  state._frameCallbackLogged = true;
+                  logWebXR('shim: first engine frame callback returned', {
+                    viewport: Array.prototype.slice.call(gl.getParameter(gl.VIEWPORT)),
+                    glError: gl.getError()
+                  });
+                }
+              } else if (!state._missingFrameCallbackLogged) {
+                state._missingFrameCallbackLogged = true;
+                warnWebXR('shim: FE_WebXR_OnFrame export unavailable');
+              }
             };
 
             if (typeof m._FE_WebXR_PauseLoop === 'function') m._FE_WebXR_PauseLoop();
