@@ -80,29 +80,48 @@ mergeInto(LibraryManager.library, {
     }
 
     var canvas = m["canvas"] || (typeof document !== 'undefined' ? document.getElementById('canvas') : null);
-    var gl = state.gl || m["ctx"] || m["preinitializedWebGLContext"] ||
-      (typeof GL !== 'undefined' && GL.currentContext && GL.currentContext.GLctx);
-    if (!gl && canvas) {
-      gl = canvas.getContext('webgl2', { xrCompatible: true }) || canvas.getContext('webgl', { xrCompatible: true });
+    var candidates = [];
+    function addCandidate(name, value) {
+      if (!value) return;
+      for (var i = 0; i < candidates.length; ++i) if (candidates[i].value === value) return;
+      candidates.push({ name: name, value: value });
     }
-    log('RequestSession: context lookup', {
+    addCandidate('state.gl', state.gl);
+    addCandidate('Module.ctx', m['ctx']);
+    addCandidate('Module.preinitializedWebGLContext', m['preinitializedWebGLContext']);
+    if (typeof GL !== 'undefined' && GL.currentContext && GL.currentContext['GLctx']) addCandidate('GL.currentContext.GLctx', GL.currentContext['GLctx']);
+    if (canvas) {
+      addCandidate('canvas.getContext(webgl2)', canvas.getContext('webgl2'));
+      addCandidate('canvas.getContext(webgl)', canvas.getContext('webgl'));
+    }
+    var gl = null;
+    var glSource = null;
+    for (var ci = 0; ci < candidates.length; ++ci) {
+      var cnd = candidates[ci];
+      var hasMake = !!(cnd.value && typeof cnd.value['makeXRCompatible'] === 'function');
+      log('RequestSession: GL candidate', { name: cnd.name, hasMakeXRCompatible: hasMake, ctor: cnd.value && cnd.value.constructor ? cnd.value.constructor.name : undefined });
+      if (!gl) { gl = cnd.value; glSource = cnd.name; }
+      if (!glSource || (hasMake && !(gl && typeof gl['makeXRCompatible'] === 'function'))) { gl = cnd.value; glSource = cnd.name; }
+    }
+    // Prefer any candidate that actually supports makeXRCompatible.
+    for (var cj = 0; cj < candidates.length; ++cj) {
+      if (candidates[cj].value && typeof candidates[cj].value['makeXRCompatible'] === 'function') { gl = candidates[cj].value; glSource = candidates[cj].name; break; }
+    }
+    log('RequestSession: context selected', {
       hasCanvas: !!canvas,
       canvasId: canvas && canvas.id,
-      hasStateGL: !!state.gl,
-      hasModuleCtx: !!m["ctx"],
-      hasPreinitialized: !!m["preinitializedWebGLContext"],
-      hasEmscriptenGL: typeof GL !== 'undefined' && !!(GL.currentContext && GL.currentContext.GLctx),
+      candidateCount: candidates.length,
+      selected: glSource,
       glFound: !!gl,
-      hasMakeXRCompatible: !!(gl && gl.makeXRCompatible),
+      hasMakeXRCompatible: !!(gl && gl['makeXRCompatible']),
       glConstructor: gl && gl.constructor ? gl.constructor.name : undefined
     });
     if (!gl) {
-      fail('WebGL is unavailable; cannot start a VR session.');
+      fail('WebXR unavailable: no WebGL context found (checked Module.ctx/preinitializedWebGLContext/GL.currentContext/canvas).');
       return;
     }
-    if (typeof gl.makeXRCompatible !== 'function') {
-      fail('This WebGL context does not support WebXR. Rebuild/reload with a WebGL2 XR-compatible context.');
-      return;
+    if (typeof gl['makeXRCompatible'] !== 'function') {
+      warn('RequestSession: selected GL context has no makeXRCompatible; attempting session anyway', { selected: glSource, glConstructor: gl && gl.constructor ? gl.constructor.name : undefined });
     }
     state.gl = gl;
     state.prevButtons = 0;
@@ -119,8 +138,18 @@ mergeInto(LibraryManager.library, {
         inputSources: session && session['inputSources'] ? session['inputSources'].length : undefined
       });
       state.session = session;
-      log('RequestSession: calling gl.makeXRCompatible()');
-      return gl['makeXRCompatible']().then(function() {
+      if (typeof gl['makeXRCompatible'] === 'function') {
+        log('RequestSession: calling gl.makeXRCompatible()');
+        return gl['makeXRCompatible']().then(function() {
+          log('RequestSession: makeXRCompatible resolved');
+          return { session: session, gl: gl };
+        }).catch(function(makeXRError) {
+          warn('RequestSession: makeXRCompatible failed, continuing anyway', makeXRError);
+          return { session: session, gl: gl };
+        });
+      }
+      warn('RequestSession: skipping makeXRCompatible (function missing on selected context)');
+      return { session: session, gl: gl };
         log('RequestSession: makeXRCompatible resolved');
         return { session: session, gl: gl };
       }).catch(function(makeXRError) {
