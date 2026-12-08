@@ -14,5 +14,8 @@
   },
   "dependencies": {
     "vite": "^8.4.2"
+  },
+  "devDependencies": {
+    "vite-plugin-mkcert": "^2.1.0"
   }
 }
