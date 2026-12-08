@@ -77,6 +77,7 @@ mergeInto(LibraryManager.library, {
 
       session.addEventListener('end', function() {
         state.session = null;
+        state.requesting = false;
         state.layer = null;
         state.refSpace = null;
         state.leftSource = null;
