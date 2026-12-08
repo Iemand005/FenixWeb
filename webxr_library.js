@@ -19,9 +19,13 @@ mergeInto(LibraryManager.library, {
         window.dispatchEvent(new CustomEvent(name, { detail: detail }));
       }
     }
+    function fail(detail) {
+      notify('fenix-webxr-error', detail);
+      if (typeof m["_FE_WebXR_OnSessionEnd"] === 'function') m["_FE_WebXR_OnSessionEnd"]();
+    }
 
-    if (!navigator.xr) {
-      notify('fenix-webxr-error', 'WebXR is unavailable in this browser or page context.');
+    if (typeof navigator === 'undefined' || !navigator.xr) {
+      fail('WebXR is unavailable in this browser or page context. Use a secure (HTTPS) page and a WebXR-capable browser.');
       return;
     }
 
@@ -32,10 +36,14 @@ mergeInto(LibraryManager.library, {
       return;
     }
 
-    var canvas = m["canvas"] || document.getElementById('canvas');
-    var gl = m["ctx"] || (canvas && canvas.getContext('webgl2', { xrCompatible: true }));
+    var canvas = m["canvas"] || (typeof document !== 'undefined' ? document.getElementById('canvas') : null);
+    var gl = state.gl || m["ctx"] || (canvas && (canvas.getContext('webgl2', { xrCompatible: true }) || canvas.getContext('webgl', { xrCompatible: true })));
     if (!gl) {
-      notify('fenix-webxr-error', 'WebGL 2 is unavailable; cannot start a VR session.');
+      fail('WebGL is unavailable; cannot start a VR session.');
+      return;
+    }
+    if (typeof gl.makeXRCompatible !== 'function') {
+      fail('This WebGL context does not support WebXR. Rebuild/reload with a WebGL2 XR-compatible context.');
       return;
     }
     state.gl = gl;
@@ -48,10 +56,14 @@ mergeInto(LibraryManager.library, {
       state.session = session;
       return gl.makeXRCompatible().then(function() {
         return { session: session, gl: gl };
+      }).catch(function() {
+        // Some browsers/context combos already satisfy XR compatibility; continue.
+        return { session: session, gl: gl };
       });
     }).then(function(result) {
       var session = result.session;
       var gl = result.gl;
+      state.gl = gl;
       var layer = new (window["XRWebGLLayer"])(session, gl, { alpha: true, depth: true, stencil: false });
       session.updateRenderState({ baseLayer: layer });
       state.layer = layer;

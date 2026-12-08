@@ -98,7 +98,12 @@
           return;
         }
         setButtonStatus('Requesting VR session...');
-        Module._FE_WebXR_RequestSession();
+        try {
+          Module._FE_WebXR_RequestSession();
+        } catch (error) {
+          console.error('VR request failed:', error);
+          setButtonStatus((error && error.message) ? error.message : 'VR request failed.');
+        }
       }
 
       window.addEventListener('fenix-webxr-session-start', function () { setButtonStatus('VR session started.'); });
