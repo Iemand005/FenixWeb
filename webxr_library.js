@@ -39,7 +39,11 @@ mergeInto(LibraryManager.library, {
     }
 
     var canvas = m["canvas"] || (typeof document !== 'undefined' ? document.getElementById('canvas') : null);
-    var gl = state.gl || m["ctx"] || (canvas && (canvas.getContext('webgl2', { xrCompatible: true }) || canvas.getContext('webgl', { xrCompatible: true })));
+    var gl = state.gl || m["ctx"] || m["preinitializedWebGLContext"] ||
+      (typeof GL !== 'undefined' && GL.currentContext && GL.currentContext.GLctx);
+    if (!gl && canvas) {
+      gl = canvas.getContext('webgl2', { xrCompatible: true }) || canvas.getContext('webgl', { xrCompatible: true });
+    }
     if (!gl) {
       fail('WebGL is unavailable; cannot start a VR session.');
       return;
