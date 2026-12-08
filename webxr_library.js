@@ -194,7 +194,7 @@ mergeInto(LibraryManager.library, {
           if (!pose || !state.layer) return;
 
           var views = pose.views;
-          var needed = 80;
+          var needed = 83;
           if (!state.framePtr || state.frameCapacity < needed) {
             if (state.framePtr && typeof m["_free"] === 'function') m["_free"](state.framePtr);
             state.framePtr = typeof m["_malloc"] === 'function' ? m["_malloc"](needed * 4) : 0;
@@ -263,14 +263,14 @@ mergeInto(LibraryManager.library, {
           var rightGrip = right && right.gripSpace ? frame['getPose'](right.gripSpace, refSpace) : null;
           var rightAim = right ? frame['getPose'](right.targetRaySpace, refSpace) : null;
 
-          writePose(32, leftGrip);
-          f[39] = leftGrip ? 1 : 0;
-          writePose(40, leftAim);
-          f[47] = leftAim ? 1 : 0;
-          writePose(48, rightGrip);
-          f[55] = rightGrip ? 1 : 0;
-          writePose(56, rightAim);
-          f[63] = rightAim ? 1 : 0;
+          writePose(35, leftGrip);
+          f[42] = leftGrip ? 1 : 0;
+          writePose(43, leftAim);
+          f[50] = leftAim ? 1 : 0;
+          writePose(51, rightGrip);
+          f[58] = rightGrip ? 1 : 0;
+          writePose(59, rightAim);
+          f[66] = rightAim ? 1 : 0;
 
           function axes(source) {
             var a = source && source['gamepad'] ? source['gamepad'].axes : null;
@@ -282,10 +282,10 @@ mergeInto(LibraryManager.library, {
 
           var lm = axes(left);
           var rm = axes(right);
-          f[64] = lm[0];
-          f[65] = lm[1];
-          f[66] = rm[0];
-          f[67] = rm[1];
+          f[67] = lm[0];
+          f[68] = lm[1];
+          f[69] = rm[0];
+          f[70] = rm[1];
 
           function pressed(source, index) {
             var b = source && source['gamepad'] && source['gamepad'].buttons ? source['gamepad'].buttons[index] : null;
@@ -304,23 +304,23 @@ mergeInto(LibraryManager.library, {
           if (pressed(left, 1)) grip |= 1;
           if (pressed(right, 1)) grip |= 2;
 
-          f[68] = held;
-          f[69] = held & ~state.prevButtons;
-          f[70] = grip;
-          f[71] = grip & ~state.prevGrip;
+          f[71] = held;
+          f[72] = held & ~state.prevButtons;
+          f[73] = grip;
+          f[74] = grip & ~state.prevGrip;
           state.prevButtons = held;
           state.prevGrip = grip;
 
           var vp0 = state.layer['getViewport'](views[0]);
           var vp1 = views.length > 1 ? state.layer['getViewport'](views[1]) : vp0;
-          f[72] = vp0.x;
-          f[73] = vp0.y;
-          f[74] = vp0.width;
-          f[75] = vp0.height;
-          f[76] = vp1.x;
-          f[77] = vp1.y;
-          f[78] = vp1.width;
-          f[79] = vp1.height;
+          f[75] = vp0.x;
+          f[76] = vp0.y;
+          f[77] = vp0.width;
+          f[78] = vp0.height;
+          f[79] = vp1.x;
+          f[80] = vp1.y;
+          f[81] = vp1.width;
+          f[82] = vp1.height;
 
           var heap = m["HEAPF32"];
           if (!heap) return;
