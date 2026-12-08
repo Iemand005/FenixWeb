@@ -5,18 +5,18 @@ mergeInto(LibraryManager.library, {
     function warn() { if (typeof console !== 'undefined' && console.warn) console.warn.apply(console, ['[FenixWebXR]'].concat([].slice.call(arguments))); }
     log('CheckSupport: start', {
       hasNavigator: typeof navigator !== 'undefined',
-      hasXR: typeof navigator !== 'undefined' && !!navigator.xr,
+      hasXR: typeof navigator !== 'undefined' && !!navigator['xr'],
       isSecureContext: typeof window !== 'undefined' ? window.isSecureContext : undefined,
       origin: typeof location !== 'undefined' ? location.origin : undefined,
       protocol: typeof location !== 'undefined' ? location.protocol : undefined,
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined
     });
-    if (typeof navigator === 'undefined' || !navigator.xr) {
-      warn('CheckSupport: navigator.xr unavailable');
+    if (typeof navigator === 'undefined' || !navigator['xr']) {
+      warn('CheckSupport: navigator['xr'] unavailable');
       if (typeof m["_FE_WebXR_OnSupportResult"] === 'function') m["_FE_WebXR_OnSupportResult"](0);
       return;
     }
-    navigator.xr.isSessionSupported('immersive-vr').then(function(supported) {
+    navigator['xr']['isSessionSupported']('immersive-vr').then(function(supported) {
       log('CheckSupport: immersive-vr supported =', supported);
       if (typeof m["_FE_WebXR_OnSupportResult"] === 'function') m["_FE_WebXR_OnSupportResult"](supported ? 1 : 0);
     }).catch(function(err) {
@@ -49,7 +49,7 @@ mergeInto(LibraryManager.library, {
 
     log('RequestSession: start', {
       hasNavigator: typeof navigator !== 'undefined',
-      hasXR: typeof navigator !== 'undefined' && !!navigator.xr,
+      hasXR: typeof navigator !== 'undefined' && !!navigator['xr'],
       isSecureContext: typeof window !== 'undefined' ? window.isSecureContext : undefined,
       origin: typeof location !== 'undefined' ? location.origin : undefined,
       protocol: typeof location !== 'undefined' ? location.protocol : undefined,
@@ -59,7 +59,7 @@ mergeInto(LibraryManager.library, {
       moduleKeys: m ? Object.keys(m).filter(function(k){ return /webgl|canvas|ctx|xr|GL/i.test(k); }).slice(0, 30) : []
     });
 
-    if (typeof navigator === 'undefined' || !navigator.xr) {
+    if (typeof navigator === 'undefined' || !navigator['xr']) {
       fail('WebXR is unavailable in this browser or page context. Use a secure (HTTPS) page and a WebXR-capable browser.');
       return;
     }
@@ -100,18 +100,18 @@ mergeInto(LibraryManager.library, {
     state.prevGrip = 0;
     state.requesting = true;
 
-    log('RequestSession: calling navigator.xr.requestSession(immersive-vr)');
-    navigator.xr.requestSession('immersive-vr', {
+    log('RequestSession: calling navigator['xr']['requestSession'](immersive-vr)');
+    navigator['xr']['requestSession']('immersive-vr', {
       optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'layers']
     }).then(function(session) {
       log('RequestSession: session created', {
         hasSession: !!session,
-        visibilityState: session ? session.visibilityState : undefined,
-        inputSources: session && session.inputSources ? session.inputSources.length : undefined
+        visibilityState: session ? session['visibilityState'] : undefined,
+        inputSources: session && session['inputSources'] ? session['inputSources'].length : undefined
       });
       state.session = session;
-      log('RequestSession: calling gl.makeXRCompatible()');
-      return gl.makeXRCompatible().then(function() {
+      log('RequestSession: calling gl['makeXRCompatible']()');
+      return gl['makeXRCompatible']().then(function() {
         log('RequestSession: makeXRCompatible resolved');
         return { session: session, gl: gl };
       }).catch(function(makeXRError) {
@@ -125,11 +125,11 @@ mergeInto(LibraryManager.library, {
       state.gl = gl;
       log('RequestSession: creating XRWebGLLayer');
       var layer = new (window["XRWebGLLayer"])(session, gl, { alpha: true, depth: true, stencil: false });
-      session.updateRenderState({ baseLayer: layer });
+      session['updateRenderState']({ baseLayer: layer });
       state.layer = layer;
       log('RequestSession: base layer set', { framebufferWidth: layer.framebufferWidth, framebufferHeight: layer.framebufferHeight });
 
-      session.addEventListener('end', function() {
+      session['addEventListener']('end', function() {
         log('Session event: end');
         state.session = null;
         state.requesting = false;
@@ -137,30 +137,30 @@ mergeInto(LibraryManager.library, {
         state.refSpace = null;
         state.leftSource = null;
         state.rightSource = null;
-        if (state.gl) state.gl.bindFramebuffer(state.gl.FRAMEBUFFER, null);
+        if (state.gl) state.gl['bindFramebuffer'](state.gl.FRAMEBUFFER, null);
         if (typeof m["_FE_WebXR_OnSessionEnd"] === 'function') m["_FE_WebXR_OnSessionEnd"]();
         if (typeof m["_FE_WebXR_ResumeLoop"] === 'function') m["_FE_WebXR_ResumeLoop"]();
         notify('fenix-webxr-session-end');
       });
-      session.addEventListener('inputsourceschange', function(ev) {
+      session['addEventListener']('inputsourceschange', function(ev) {
         log('Session event: inputsourceschange', { added: ev.added ? ev.added.length : 0, removed: ev.removed ? ev.removed.length : 0 });
       });
-      session.addEventListener('visibilitychange', function() {
-        log('Session event: visibilitychange', { visibilityState: session.visibilityState });
+      session['addEventListener']('visibilitychange', function() {
+        log('Session event: visibilitychange', { visibilityState: session['visibilityState'] });
       });
 
       log('RequestSession: requesting reference space local-floor');
-      return session.requestReferenceSpace('local-floor').catch(function(refErr) {
+      return session['requestReferenceSpace']('local-floor').catch(function(refErr) {
         warn('RequestSession: local-floor failed, falling back to local', refErr);
-        return session.requestReferenceSpace('local');
+        return session['requestReferenceSpace']('local');
       }).then(function(refSpace) {
         state.refSpace = refSpace;
         log('RequestSession: reference space acquired');
         state.onFrame = function(time, frame) {
           if (!state.session) return;
-          state.session.requestAnimationFrame(state.onFrame);
+          state.session['requestAnimationFrame'](state.onFrame);
 
-          var pose = frame.getViewerPose(refSpace);
+          var pose = frame['getViewerPose'](refSpace);
           if (!pose || !state.layer) return;
 
           var views = pose.views;
@@ -174,20 +174,20 @@ mergeInto(LibraryManager.library, {
 
           var f = new Float32Array(needed);
           f[0] = views.length;
-          f[1] = state.layer.framebufferWidth;
-          f[2] = state.layer.framebufferHeight;
+          f[1] = state.layer['framebufferWidth'];
+          f[2] = state.layer['framebufferHeight'];
 
-          f[3] = pose.transform.position.x;
-          f[4] = pose.transform.position.y;
-          f[5] = pose.transform.position.z;
-          f[6] = pose.transform.orientation.x;
-          f[7] = pose.transform.orientation.y;
-          f[8] = pose.transform.orientation.z;
-          f[9] = pose.transform.orientation.w;
+          f[3] = pose['transform'].position.x;
+          f[4] = pose['transform'].position.y;
+          f[5] = pose['transform'].position.z;
+          f[6] = pose['transform'].orientation.x;
+          f[7] = pose['transform'].orientation.y;
+          f[8] = pose['transform'].orientation.z;
+          f[9] = pose['transform'].orientation.w;
 
           function writeView(base, view) {
-            var t = view.transform;
-            var p = view.projectionMatrix;
+            var t = view['transform'];
+            var p = view['projectionMatrix'];
             f[base] = t.position.x;
             f[base + 1] = t.position.y;
             f[base + 2] = t.position.z;
@@ -209,29 +209,29 @@ mergeInto(LibraryManager.library, {
           var left = null;
           var right = null;
           var i;
-          for (i = 0; i < session.inputSources.length; ++i) {
-            var source = session.inputSources[i];
-            if (source.handedness === 'left') left = source;
-            if (source.handedness === 'right') right = source;
+          for (i = 0; i < session['inputSources'].length; ++i) {
+            var source = session['inputSources'][i];
+            if (source['handedness'] === 'left') left = source;
+            if (source['handedness'] === 'right') right = source;
           }
           state.leftSource = left;
           state.rightSource = right;
 
           function writePose(base, xrPose) {
             if (!xrPose) return;
-            f[base] = xrPose.transform.position.x;
-            f[base + 1] = xrPose.transform.position.y;
-            f[base + 2] = xrPose.transform.position.z;
-            f[base + 3] = xrPose.transform.orientation.x;
-            f[base + 4] = xrPose.transform.orientation.y;
-            f[base + 5] = xrPose.transform.orientation.z;
-            f[base + 6] = xrPose.transform.orientation.w;
+            f[base] = xrPose.transform['position'].x;
+            f[base + 1] = xrPose.transform['position'].y;
+            f[base + 2] = xrPose.transform['position'].z;
+            f[base + 3] = xrPose.transform['orientation'].x;
+            f[base + 4] = xrPose.transform['orientation'].y;
+            f[base + 5] = xrPose.transform['orientation'].z;
+            f[base + 6] = xrPose.transform['orientation'].w;
           }
 
-          var leftGrip = left && left.gripSpace ? frame.getPose(left.gripSpace, refSpace) : null;
-          var leftAim = left ? frame.getPose(left.targetRaySpace, refSpace) : null;
-          var rightGrip = right && right.gripSpace ? frame.getPose(right.gripSpace, refSpace) : null;
-          var rightAim = right ? frame.getPose(right.targetRaySpace, refSpace) : null;
+          var leftGrip = left && left.gripSpace ? frame['getPose'](left.gripSpace, refSpace) : null;
+          var leftAim = left ? frame['getPose'](left.targetRaySpace, refSpace) : null;
+          var rightGrip = right && right.gripSpace ? frame['getPose'](right.gripSpace, refSpace) : null;
+          var rightAim = right ? frame['getPose'](right.targetRaySpace, refSpace) : null;
 
           writePose(32, leftGrip);
           f[39] = leftGrip ? 1 : 0;
@@ -243,7 +243,7 @@ mergeInto(LibraryManager.library, {
           f[63] = rightAim ? 1 : 0;
 
           function axes(source) {
-            var a = source && source.gamepad ? source.gamepad.axes : null;
+            var a = source && source['gamepad'] ? source['gamepad'].axes : null;
             if (!a || a.length < 2) return [0, 0];
             var x = a.length >= 4 ? a[2] : a[0];
             var y = a.length >= 4 ? a[3] : a[1];
@@ -258,7 +258,7 @@ mergeInto(LibraryManager.library, {
           f[67] = rm[1];
 
           function pressed(source, index) {
-            var b = source && source.gamepad && source.gamepad.buttons ? source.gamepad.buttons[index] : null;
+            var b = source && source['gamepad'] && source['gamepad'].buttons ? source['gamepad'].buttons[index] : null;
             return b ? (b.pressed || b.value > 0.5) : false;
           }
 
@@ -281,8 +281,8 @@ mergeInto(LibraryManager.library, {
           state.prevButtons = held;
           state.prevGrip = grip;
 
-          var vp0 = state.layer.getViewport(views[0]);
-          var vp1 = views.length > 1 ? state.layer.getViewport(views[1]) : vp0;
+          var vp0 = state.layer['getViewport'](views[0]);
+          var vp1 = views.length > 1 ? state.layer['getViewport'](views[1]) : vp0;
           f[72] = vp0.x;
           f[73] = vp0.y;
           f[74] = vp0.width;
@@ -295,19 +295,19 @@ mergeInto(LibraryManager.library, {
           var heap = m["HEAPF32"];
           if (!heap) return;
           heap.set(f, state.framePtr >> 2);
-          gl.bindFramebuffer(gl.FRAMEBUFFER, state.layer.framebuffer);
+          gl['bindFramebuffer'](gl.FRAMEBUFFER, state.layer['framebuffer']);
           if (typeof m["_FE_WebXR_OnFrame"] === 'function') m["_FE_WebXR_OnFrame"](state.framePtr, needed);
         };
 
         if (typeof m["_FE_WebXR_PauseLoop"] === 'function') m["_FE_WebXR_PauseLoop"]();
-        if (typeof m["_FE_WebXR_OnSessionStart"] === 'function') m["_FE_WebXR_OnSessionStart"](state.layer.framebufferWidth, state.layer.framebufferHeight);
+        if (typeof m["_FE_WebXR_OnSessionStart"] === 'function') m["_FE_WebXR_OnSessionStart"](state.layer['framebufferWidth'], state.layer['framebufferHeight']);
         state.requesting = false;
         notify('fenix-webxr-session-start');
         log('RequestSession: VR session started; requesting first XR animation frame', {
-          framebufferWidth: state.layer.framebufferWidth,
-          framebufferHeight: state.layer.framebufferHeight
+          framebufferWidth: state.layer['framebufferWidth'],
+          framebufferHeight: state.layer['framebufferHeight']
         });
-        session.requestAnimationFrame(state.onFrame);
+        session['requestAnimationFrame'](state.onFrame);
       });
     }).catch(function(error) {
       state.requesting = false;
@@ -321,15 +321,15 @@ mergeInto(LibraryManager.library, {
   FE_WebXR_Js_ExitSession: function() {
     var m = typeof Module !== 'undefined' ? Module : this;
     var state = m["__feWebXR"] || {};
-    if (state.session) state.session.end();
+    if (state.session) state.session['end']();
   },
 
   FE_WebXR_Js_SetHaptic: function(hand, amplitude, durationMs) {
     var m = typeof Module !== 'undefined' ? Module : this;
     var state = m["__feWebXR"] || {};
     var source = hand === 0 ? state.leftSource : state.rightSource;
-    var gamepad = source && source.gamepad;
-    var actuator = gamepad && gamepad.hapticActuators && gamepad.hapticActuators[0];
+    var gamepad = source && source['gamepad'];
+    var actuator = gamepad && gamepad['hapticActuators'] && gamepad['hapticActuators'][0];
     if (actuator && typeof actuator.pulse === 'function') actuator.pulse(amplitude, durationMs);
   }
 });
