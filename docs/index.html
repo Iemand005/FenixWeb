@@ -41,12 +41,24 @@
         user-select: none;
       }
       #start-vr:hover { background: rgba(0, 170, 255, 0.2); }
+      #button-status {
+        position: fixed;
+        top: 52px;
+        right: 12px;
+        z-index: 100;
+        color: #fff;
+        background: rgba(30, 30, 30, 0.85);
+        padding: 6px 10px;
+        border-radius: 4px;
+        font: 12px monospace;
+      }
     </style>
   </head>
   <body>
     <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
     <button id="toggle-imgui" onclick="toggleImGui()">Debug UI (F3)</button>
     <button id="start-vr" onclick="startVR()">Enter VR</button>
+    <span id="button-status" role="status" aria-live="polite"></span>
     <script>
       var canvasElement = document.getElementById("canvas"),
         Module = {
@@ -59,22 +71,39 @@
           monitorRunDependencies(e) {}
         };
 
-      window.onerror = () => {};
+      function setButtonStatus(message) {
+        var status = document.getElementById('button-status');
+        if (status) status.textContent = message || '';
+      }
 
       function toggleImGui() {
-        if (typeof Module._ToggleImGui === 'function') {
-          Module._ToggleImGui();
-          var btn = document.getElementById('toggle-imgui');
-          var visible = Module._IsImGuiVisible();
-          btn.classList.toggle('active', visible === 1);
+        var toggle = Module._FE_ToggleImGui || Module._ToggleImGui;
+        var isVisible = Module._FE_IsImGuiVisible || Module._IsImGuiVisible;
+        if (typeof toggle !== 'function' || typeof isVisible !== 'function') {
+          setButtonStatus('Debug UI is unavailable in this build or is still loading.');
+          return;
         }
+        toggle();
+        document.getElementById('toggle-imgui').classList.toggle('active', isVisible() === 1);
+        setButtonStatus('');
       }
 
       function startVR() {
-        if (typeof Module._FE_WebXR_RequestSession === 'function') {
-          Module._FE_WebXR_RequestSession();
+        if (typeof Module._FE_WebXR_RequestSession !== 'function') {
+          setButtonStatus('VR is unavailable in this build or is still loading.');
+          return;
         }
+        if (!navigator.xr) {
+          setButtonStatus('WebXR is unavailable. Use a supported browser on a secure (HTTPS) page.');
+          return;
+        }
+        setButtonStatus('Requesting VR session...');
+        Module._FE_WebXR_RequestSession();
       }
+
+      window.addEventListener('fenix-webxr-session-start', function () { setButtonStatus('VR session started.'); });
+      window.addEventListener('fenix-webxr-session-end', function () { setButtonStatus('VR session ended.'); });
+      window.addEventListener('fenix-webxr-error', function (event) { setButtonStatus(event.detail || 'VR session failed.'); });
     </script>
     <script async src="FenixWeb.js"></script>
   </body>

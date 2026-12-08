@@ -25,11 +25,23 @@
       }
       #toggle-imgui:hover { background: rgba(255, 102, 0, 0.2); }
       #toggle-imgui.active { background: rgba(255, 102, 0, 0.35); }
+      #button-status {
+        position: fixed;
+        top: 52px;
+        right: 12px;
+        z-index: 100;
+        color: #fff;
+        background: rgba(30, 30, 30, 0.85);
+        padding: 6px 10px;
+        border-radius: 4px;
+        font: 12px monospace;
+      }
     </style>
   </head>
   <body>
     <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
     <button id="toggle-imgui" onclick="toggleImGui()">Debug UI (F3)</button>
+    <span id="button-status" role="status" aria-live="polite"></span>
     <script>
       var canvasElement = document.getElementById("canvas"),
         Module = {
@@ -42,15 +54,21 @@
           monitorRunDependencies(e) {}
         };
 
-      window.onerror = () => {};
+      function setButtonStatus(message) {
+        var status = document.getElementById('button-status');
+        if (status) status.textContent = message || '';
+      }
 
       function toggleImGui() {
-        if (typeof Module._ToggleImGui === 'function') {
-          Module._ToggleImGui();
-          var btn = document.getElementById('toggle-imgui');
-          var visible = Module._IsImGuiVisible();
-          btn.classList.toggle('active', visible === 1);
+        var toggle = Module._FE_ToggleImGui || Module._ToggleImGui;
+        var isVisible = Module._FE_IsImGuiVisible || Module._IsImGuiVisible;
+        if (typeof toggle !== 'function' || typeof isVisible !== 'function') {
+          setButtonStatus('Debug UI is unavailable in this build or is still loading.');
+          return;
         }
+        toggle();
+        document.getElementById('toggle-imgui').classList.toggle('active', isVisible() === 1);
+        setButtonStatus('');
       }
     </script>
     <script async src="Foxcraft.js"></script>

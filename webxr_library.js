@@ -14,15 +14,30 @@ mergeInto(LibraryManager.library, {
 
   FE_WebXR_Js_RequestSession: function() {
     var m = typeof Module !== 'undefined' ? Module : this;
-    if (!navigator.xr) return;
+    function notify(name, detail) {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent(name, { detail: detail }));
+      }
+    }
+
+    if (!navigator.xr) {
+      notify('fenix-webxr-error', 'WebXR is unavailable in this browser or page context.');
+      return;
+    }
 
     var state = m["__feWebXR"] || {};
     m["__feWebXR"] = state;
-    if (state.session) return;
+    if (state.session) {
+      notify('fenix-webxr-error', 'A VR session is already active.');
+      return;
+    }
 
     var canvas = m["canvas"] || document.getElementById('canvas');
     var gl = m["ctx"] || (canvas && canvas.getContext('webgl2', { xrCompatible: true }));
-    if (!gl) return;
+    if (!gl) {
+      notify('fenix-webxr-error', 'WebGL 2 is unavailable; cannot start a VR session.');
+      return;
+    }
     state.gl = gl;
     state.prevButtons = 0;
     state.prevGrip = 0;
@@ -50,6 +65,7 @@ mergeInto(LibraryManager.library, {
         if (state.gl) state.gl.bindFramebuffer(state.gl.FRAMEBUFFER, null);
         if (typeof m["_FE_WebXR_OnSessionEnd"] === 'function') m["_FE_WebXR_OnSessionEnd"]();
         if (typeof m["_FE_WebXR_ResumeLoop"] === 'function') m["_FE_WebXR_ResumeLoop"]();
+        notify('fenix-webxr-session-end');
       });
 
       return session.requestReferenceSpace('local-floor').catch(function() {
@@ -201,11 +217,13 @@ mergeInto(LibraryManager.library, {
 
         if (typeof m["_FE_WebXR_PauseLoop"] === 'function') m["_FE_WebXR_PauseLoop"]();
         if (typeof m["_FE_WebXR_OnSessionStart"] === 'function') m["_FE_WebXR_OnSessionStart"](state.layer.framebufferWidth, state.layer.framebufferHeight);
+        notify('fenix-webxr-session-start');
         session.requestAnimationFrame(state.onFrame);
       });
     }).catch(function(error) {
       state.session = null;
       if (typeof console !== 'undefined' && console.warn) console.warn('WebXR session failed:', error);
+      notify('fenix-webxr-error', error && error.message ? error.message : String(error));
       if (typeof m["_FE_WebXR_OnSessionEnd"] === 'function') m["_FE_WebXR_OnSessionEnd"]();
     });
   },
