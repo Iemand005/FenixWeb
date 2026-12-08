@@ -19,7 +19,11 @@ mergeInto(LibraryManager.library, {
         window.dispatchEvent(new CustomEvent(name, { detail: detail }));
       }
     }
+    var state = m["__feWebXR"] || {};
+    m["__feWebXR"] = state;
+
     function fail(detail) {
+      state.requesting = false;
       notify('fenix-webxr-error', detail);
       if (typeof m["_FE_WebXR_OnSessionEnd"] === 'function') m["_FE_WebXR_OnSessionEnd"]();
     }
@@ -29,10 +33,8 @@ mergeInto(LibraryManager.library, {
       return;
     }
 
-    var state = m["__feWebXR"] || {};
-    m["__feWebXR"] = state;
-    if (state.session) {
-      notify('fenix-webxr-error', 'A VR session is already active.');
+    if (state.session || state.requesting) {
+      notify('fenix-webxr-error', 'A VR session is already active or starting.');
       return;
     }
 
@@ -49,6 +51,7 @@ mergeInto(LibraryManager.library, {
     state.gl = gl;
     state.prevButtons = 0;
     state.prevGrip = 0;
+    state.requesting = true;
 
     navigator.xr.requestSession('immersive-vr', {
       optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'layers']
@@ -229,10 +232,12 @@ mergeInto(LibraryManager.library, {
 
         if (typeof m["_FE_WebXR_PauseLoop"] === 'function') m["_FE_WebXR_PauseLoop"]();
         if (typeof m["_FE_WebXR_OnSessionStart"] === 'function') m["_FE_WebXR_OnSessionStart"](state.layer.framebufferWidth, state.layer.framebufferHeight);
+        state.requesting = false;
         notify('fenix-webxr-session-start');
         session.requestAnimationFrame(state.onFrame);
       });
     }).catch(function(error) {
+      state.requesting = false;
       state.session = null;
       if (typeof console !== 'undefined' && console.warn) console.warn('WebXR session failed:', error);
       notify('fenix-webxr-error', error && error.message ? error.message : String(error));
