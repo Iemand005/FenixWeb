@@ -185,10 +185,11 @@
         state.requesting = true;
         var sessionRequest;
         try {
-          logWebXR('shim: calling navigator.xr.requestSession(immersive-vr)');
-          sessionRequest = navigator.xr.requestSession('immersive-vr', {
-            optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'layers']
-          });
+          // NOTE: Do not request 'layers' when using XRWebGLLayer + renderState.baseLayer.
+          // baseLayer (XRWebGLLayer) and renderState.layers (XRCompositionLayer) are mutually exclusive.
+          var sessionInit = { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] };
+          logWebXR('shim: calling navigator.xr.requestSession(immersive-vr)', sessionInit);
+          sessionRequest = navigator.xr.requestSession('immersive-vr', sessionInit);
         } catch (error) {
           fail('WebXR start failed (' + (error.name || 'Error') + '): ' + (error.message || String(error)), error);
           return;
