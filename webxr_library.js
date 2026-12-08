@@ -12,7 +12,7 @@ mergeInto(LibraryManager.library, {
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined
     });
     if (typeof navigator === 'undefined' || !navigator['xr']) {
-      warn('CheckSupport: navigator['xr'] unavailable');
+      warn('CheckSupport: navigator.xr unavailable');
       if (typeof m["_FE_WebXR_OnSupportResult"] === 'function') m["_FE_WebXR_OnSupportResult"](0);
       return;
     }
@@ -100,7 +100,7 @@ mergeInto(LibraryManager.library, {
     state.prevGrip = 0;
     state.requesting = true;
 
-    log('RequestSession: calling navigator['xr']['requestSession'](immersive-vr)');
+    log('RequestSession: calling navigator.xr.requestSession(immersive-vr)');
     navigator['xr']['requestSession']('immersive-vr', {
       optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'layers']
     }).then(function(session) {
@@ -110,7 +110,7 @@ mergeInto(LibraryManager.library, {
         inputSources: session && session['inputSources'] ? session['inputSources'].length : undefined
       });
       state.session = session;
-      log('RequestSession: calling gl['makeXRCompatible']()');
+      log('RequestSession: calling gl.makeXRCompatible()');
       return gl['makeXRCompatible']().then(function() {
         log('RequestSession: makeXRCompatible resolved');
         return { session: session, gl: gl };
