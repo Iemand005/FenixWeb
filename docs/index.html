@@ -60,8 +60,20 @@
     <button id="start-vr" onclick="startVR()">Enter VR</button>
     <span id="button-status" role="status" aria-live="polite"></span>
     <script>
-      var canvasElement = document.getElementById("canvas"),
-        Module = {
+      var canvasElement = document.getElementById("canvas");
+      // WebXR requires the WebGL context to be created with xrCompatible: true.
+      // Patch getContext early so Emscripten/SDL creates an XR-capable context.
+      (function () {
+        var origGetContext = canvasElement.getContext.bind(canvasElement);
+        canvasElement.getContext = function (type, attrs) {
+          if (type === 'webgl2' || type === 'webgl') {
+            attrs = Object.assign({}, attrs || {}, { xrCompatible: true });
+            console.log('[FenixWebXR:UI] forcing xrCompatible on getContext', type, attrs);
+          }
+          return origGetContext(type, attrs);
+        };
+      })();
+      var Module = {
           print: (...e) => console.log(...e),
           printErr: (...e) => console.error(...e),
           canvas: canvasElement,
