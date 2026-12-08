@@ -59,10 +59,19 @@ mergeInto(LibraryManager.library, {
       moduleKeys: m ? Object.keys(m).filter(function(k){ return /webgl|canvas|ctx|xr|GL/i.test(k); }).slice(0, 30) : []
     });
 
-    if (typeof navigator === 'undefined' || !navigator['xr']) {
-      fail('WebXR is unavailable in this browser or page context. Use a secure (HTTPS) page and a WebXR-capable browser.');
+    if (typeof navigator === 'undefined') {
+      fail('WebXR unavailable: navigator is undefined (non-browser context).');
       return;
     }
+    var xr = navigator['xr'];
+    if (!xr) {
+      var reason = 'navigator.xr is missing';
+      if (typeof window !== 'undefined' && window.isSecureContext === false) reason += '; page is not a secure context';
+      if (typeof location !== 'undefined') reason += '; origin=' + location.origin;
+      fail('WebXR unavailable: ' + reason + '.');
+      return;
+    }
+    log('RequestSession: navigator.xr present', { xrType: typeof xr, hasRequestSession: typeof xr['requestSession'] });
 
     if (state.session || state.requesting) {
       warn('RequestSession: already active/starting', { hasSession: !!state.session, requesting: !!state.requesting });
@@ -100,8 +109,8 @@ mergeInto(LibraryManager.library, {
     state.prevGrip = 0;
     state.requesting = true;
 
-    log('RequestSession: calling navigator.xr.requestSession(immersive-vr)');
-    navigator['xr']['requestSession']('immersive-vr', {
+    log('RequestSession: calling xr.requestSession(immersive-vr)');
+    xr['requestSession']('immersive-vr', {
       optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'layers']
     }).then(function(session) {
       log('RequestSession: session created', {
