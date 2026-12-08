@@ -130,10 +130,11 @@ mergeInto(LibraryManager.library, {
     state.prevGrip = 0;
     state.requesting = true;
 
-    log('RequestSession: calling xr.requestSession(immersive-vr)');
-    xr['requestSession']('immersive-vr', {
-      optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'layers']
-    }).then(function(session) {
+    // NOTE: do not request 'layers' when using XRWebGLLayer/baseLayer.
+    // baseLayer (XRWebGLLayer) and renderState.layers (XRCompositionLayer) are mutually exclusive.
+    var sessionInit = { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] };
+    log('RequestSession: calling xr.requestSession(immersive-vr)', sessionInit);
+    xr['requestSession']('immersive-vr', sessionInit).then(function(session) {
       log('RequestSession: session created', {
         hasSession: !!session,
         visibilityState: session ? session['visibilityState'] : undefined,
