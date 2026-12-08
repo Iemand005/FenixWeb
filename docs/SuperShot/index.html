@@ -54,6 +54,50 @@
           monitorRunDependencies(e) {}
         };
 
+      function logWebXR() {
+        if (typeof console !== 'undefined' && console.log) console.log.apply(console, ['[FenixWebXR:UI]'].concat([].slice.call(arguments)));
+      }
+      function warnWebXR() {
+        if (typeof console !== 'undefined' && console.warn) console.warn.apply(console, ['[FenixWebXR:UI]'].concat([].slice.call(arguments)));
+      }
+
+      function webXRDiagnostics() {
+        return {
+          href: location.href,
+          origin: location.origin,
+          protocol: location.protocol,
+          isSecureContext: window.isSecureContext,
+          visibilityState: document.visibilityState,
+          hasFocus: document.hasFocus ? document.hasFocus() : undefined,
+          userActivation: navigator.userActivation ? { isActive: navigator.userActivation.isActive, hasBeenActive: navigator.userActivation.hasBeenActive } : undefined,
+          hasNavigatorXR: !!navigator.xr,
+          xrType: typeof navigator.xr,
+          hasRequestSessionExport: typeof Module._FE_WebXR_RequestSession === 'function',
+          hasIsSupportedExport: typeof Module._FE_WebXR_IsSupported === 'function',
+          hasSupportResultExport: typeof Module._FE_WebXR_OnSupportResult === 'function',
+          hasSessionStartExport: typeof Module._FE_WebXR_OnSessionStart === 'function',
+          hasOnFrameExport: typeof Module._FE_WebXR_OnFrame === 'function',
+          hasModuleCanvas: !!Module.canvas,
+          hasModuleCtx: !!Module.ctx,
+          hasPreinitializedWebGLContext: !!Module.preinitializedWebGLContext
+        };
+      }
+
+      function logWebXRDiagnostics(label) {
+        var diag = webXRDiagnostics();
+        logWebXR(label, diag);
+        if (navigator.xr && typeof navigator.xr.isSessionSupported === 'function') {
+          navigator.xr.isSessionSupported('immersive-vr').then(function (supported) {
+            logWebXR(label + ' immersive-vr supported =', supported);
+          }).catch(function (error) {
+            warnWebXR(label + ' immersive-vr support check failed', error);
+          });
+        } else {
+          warnWebXR(label + ' navigator.xr.isSessionSupported unavailable');
+        }
+        return diag;
+      }
+
       function setButtonStatus(message) {
         var status = document.getElementById('button-status');
         if (status) status.textContent = message || '';
@@ -72,26 +116,30 @@
       }
 
       function startVR() {
+        var diag = logWebXRDiagnostics('startVR click');
         if (typeof Module._FE_WebXR_RequestSession !== 'function') {
+          warnWebXR('startVR: _FE_WebXR_RequestSession export missing. This usually means the WASM/JS build does not include WebXR exports.');
           setButtonStatus('VR is unavailable in this build or is still loading.');
           return;
         }
         if (!navigator.xr) {
-          setButtonStatus('WebXR is unavailable. Use a supported browser on a secure (HTTPS) page.');
+          warnWebXR('startVR: navigator.xr missing despite page diagnostics', diag);
+          setButtonStatus('WebXR is unavailable. navigator.xr missing. See console [FenixWebXR:UI] diagnostics.');
           return;
         }
         setButtonStatus('Requesting VR session...');
         try {
           Module._FE_WebXR_RequestSession();
         } catch (error) {
-          console.error('VR request failed:', error);
+          console.error('[FenixWebXR:UI] VR request threw:', error);
           setButtonStatus((error && error.message) ? error.message : 'VR request failed.');
         }
       }
 
-      window.addEventListener('fenix-webxr-session-start', function () { setButtonStatus('VR session started.'); });
-      window.addEventListener('fenix-webxr-session-end', function () { setButtonStatus('VR session ended.'); });
-      window.addEventListener('fenix-webxr-error', function (event) { setButtonStatus(event.detail || 'VR session failed.'); });
+      window.addEventListener('load', function () { logWebXRDiagnostics('page load'); });
+      window.addEventListener('fenix-webxr-session-start', function () { logWebXR('event: fenix-webxr-session-start'); setButtonStatus('VR session started.'); });
+      window.addEventListener('fenix-webxr-session-end', function () { logWebXR('event: fenix-webxr-session-end'); setButtonStatus('VR session ended.'); });
+      window.addEventListener('fenix-webxr-error', function (event) { warnWebXR('event: fenix-webxr-error', event.detail); setButtonStatus(event.detail || 'VR session failed.'); });
     </script>
     <script async src="SuperShot.js"></script>
   </body>
