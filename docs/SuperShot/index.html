@@ -24,6 +24,8 @@
       #toggle-imgui.active { background: rgba(255, 102, 0, 0.35); }
       #start-vr { right: 132px; color: #00aaff; border: 1px solid #00aaff; }
       #start-vr:hover { background: rgba(0, 170, 255, 0.2); }
+      #start-inline-stereo { right: 264px; color: #aa00ff; border: 1px solid #aa00ff; }
+      #start-inline-stereo:hover { background: rgba(170, 0, 255, 0.2); }
       #button-status {
         position: fixed;
         top: 52px;
@@ -41,6 +43,7 @@
     <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
     <button id="toggle-imgui" class="fenix-button" onclick="toggleImGui()">Debug UI (F3)</button>
     <button id="start-vr" class="fenix-button" onclick="startVR()">Enter VR</button>
+    <button id="start-inline-stereo" class="fenix-button" onclick="startInlineStereo()">Inline Stereo</button>
     <span id="button-status" role="status" aria-live="polite"></span>
     <script>
       var canvasElement = document.getElementById("canvas");
@@ -364,9 +367,39 @@
         }
       }
 
+      async function startInlineStereo() {
+        var diag = logWebXRDiagnostics('startInlineStereo click');
+        if (!navigator.xr) {
+          warnWebXR('startInlineStereo: navigator.xr missing', diag);
+          setButtonStatus('WebXR unavailable: navigator.xr missing.');
+          return;
+        }
+        if (!navigator.xr.requestSession) {
+          warnWebXR('startInlineStereo: requestSession missing', diag);
+          setButtonStatus('WebXR unavailable: requestSession missing.');
+          return;
+        }
+        var sessionInit = { optionalFeatures: ['inline-stereo'] };
+        logWebXR('startInlineStereo: calling navigator.xr.requestSession(inline)', sessionInit);
+        setButtonStatus('Requesting inline-stereo session...');
+        try {
+          var session = await navigator.xr.requestSession('inline', sessionInit);
+          logWebXR('startInlineStereo: session created', {
+            visibilityState: session.visibilityState,
+            renderState: session.renderState ? { baseLayer: !!session.renderState.baseLayer } : undefined
+          });
+          setButtonStatus('Inline-stereo session started.');
+          window.dispatchEvent(new CustomEvent('fenix-webxr-inline-stereo-start', { detail: session }));
+        } catch (error) {
+          warnWebXR('startInlineStereo: session failed', { name: error && error.name, message: error && error.message });
+          setButtonStatus((error && error.message) ? error.message : 'Inline-stereo session failed.');
+        }
+      }
+
       window.addEventListener('load', function () { logWebXRDiagnostics('page load'); });
       window.addEventListener('fenix-webxr-session-start', function () { logWebXR('event: fenix-webxr-session-start'); setButtonStatus('VR session started.'); });
       window.addEventListener('fenix-webxr-session-end', function () { logWebXR('event: fenix-webxr-session-end'); setButtonStatus('VR session ended.'); });
+      window.addEventListener('fenix-webxr-inline-stereo-start', function (event) { logWebXR('event: fenix-webxr-inline-stereo-start', event.detail ? event.detail.visibilityState : undefined); setButtonStatus('Inline-stereo session started.'); });
       window.addEventListener('fenix-webxr-error', function (event) { warnWebXR('event: fenix-webxr-error', event.detail); setButtonStatus(event.detail || 'VR session failed.'); });
     </script>
     <script async src="SuperShot.js"></script>
