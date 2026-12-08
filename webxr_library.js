@@ -287,7 +287,9 @@ mergeInto(LibraryManager.library, {
 
           function pressed(source, index) {
             var b = source && source['gamepad'] && source['gamepad'].buttons ? source['gamepad'].buttons[index] : null;
-            return b ? (b.pressed || b.value > 0.5) : false;
+            // WebXR grip/squeeze buttons are often analog (0..1) on Quest and other
+            // runtimes; use a low threshold so partial squeezes register.
+            return b ? (b.pressed || b.value > 0.15) : false;
           }
 
           var held = 0;
