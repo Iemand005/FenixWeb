@@ -145,18 +145,12 @@ mergeInto(LibraryManager.library, {
           return { session: session, gl: gl };
         }).catch(function(makeXRError) {
           warn('RequestSession: makeXRCompatible failed, continuing anyway', makeXRError);
+          // Some browsers/context combos already satisfy XR compatibility; continue.
           return { session: session, gl: gl };
         });
       }
       warn('RequestSession: skipping makeXRCompatible (function missing on selected context)');
       return { session: session, gl: gl };
-        log('RequestSession: makeXRCompatible resolved');
-        return { session: session, gl: gl };
-      }).catch(function(makeXRError) {
-        warn('RequestSession: makeXRCompatible failed, continuing anyway', makeXRError);
-        // Some browsers/context combos already satisfy XR compatibility; continue.
-        return { session: session, gl: gl };
-      });
     }).then(function(result) {
       var session = result.session;
       var gl = result.gl;
