@@ -194,7 +194,7 @@ mergeInto(LibraryManager.library, {
           if (!pose || !state.layer) return;
 
           var views = pose.views;
-          var needed = 83;
+          var needed = 104;
           if (!state.framePtr || state.frameCapacity < needed) {
             if (state.framePtr && typeof m["_free"] === 'function') m["_free"](state.framePtr);
             state.framePtr = typeof m["_malloc"] === 'function' ? m["_malloc"](needed * 4) : 0;
@@ -225,14 +225,12 @@ mergeInto(LibraryManager.library, {
             f[base + 4] = t.orientation.y;
             f[base + 5] = t.orientation.z;
             f[base + 6] = t.orientation.w;
-            f[base + 7] = Math.atan((p[8] - 1) / p[0]);
-            f[base + 8] = Math.atan((p[8] + 1) / p[0]);
-            f[base + 9] = Math.atan((p[9] - 1) / p[1]);
-            f[base + 10] = Math.atan((p[9] + 1) / p[1]);
+            for (var matrixIndex = 0; matrixIndex < 16; ++matrixIndex)
+              f[base + 7 + matrixIndex] = p[matrixIndex];
           }
 
           writeView(10, views[0]);
-          if (views.length > 1) writeView(24, views[1]);
+          if (views.length > 1) writeView(33, views[1]);
 
           state.leftSource = null;
           state.rightSource = null;
@@ -263,14 +261,14 @@ mergeInto(LibraryManager.library, {
           var rightGrip = right && right.gripSpace ? frame['getPose'](right.gripSpace, refSpace) : null;
           var rightAim = right ? frame['getPose'](right.targetRaySpace, refSpace) : null;
 
-          writePose(35, leftGrip);
-          f[42] = leftGrip ? 1 : 0;
-          writePose(43, leftAim);
-          f[50] = leftAim ? 1 : 0;
-          writePose(51, rightGrip);
-          f[58] = rightGrip ? 1 : 0;
-          writePose(59, rightAim);
-          f[66] = rightAim ? 1 : 0;
+          writePose(56, leftGrip);
+          f[63] = leftGrip ? 1 : 0;
+          writePose(64, leftAim);
+          f[71] = leftAim ? 1 : 0;
+          writePose(72, rightGrip);
+          f[79] = rightGrip ? 1 : 0;
+          writePose(80, rightAim);
+          f[87] = rightAim ? 1 : 0;
 
           function axes(source) {
             var a = source && source['gamepad'] ? source['gamepad'].axes : null;
@@ -282,10 +280,10 @@ mergeInto(LibraryManager.library, {
 
           var lm = axes(left);
           var rm = axes(right);
-          f[67] = lm[0];
-          f[68] = lm[1];
-          f[69] = rm[0];
-          f[70] = rm[1];
+          f[88] = lm[0];
+          f[89] = lm[1];
+          f[90] = rm[0];
+          f[91] = rm[1];
 
           function pressed(source, index) {
             var b = source && source['gamepad'] && source['gamepad'].buttons ? source['gamepad'].buttons[index] : null;
@@ -304,23 +302,23 @@ mergeInto(LibraryManager.library, {
           if (pressed(left, 1)) grip |= 1;
           if (pressed(right, 1)) grip |= 2;
 
-          f[71] = held;
-          f[72] = held & ~state.prevButtons;
-          f[73] = grip;
-          f[74] = grip & ~state.prevGrip;
+          f[92] = held;
+          f[93] = held & ~state.prevButtons;
+          f[94] = grip;
+          f[95] = grip & ~state.prevGrip;
           state.prevButtons = held;
           state.prevGrip = grip;
 
           var vp0 = state.layer['getViewport'](views[0]);
           var vp1 = views.length > 1 ? state.layer['getViewport'](views[1]) : vp0;
-          f[75] = vp0.x;
-          f[76] = vp0.y;
-          f[77] = vp0.width;
-          f[78] = vp0.height;
-          f[79] = vp1.x;
-          f[80] = vp1.y;
-          f[81] = vp1.width;
-          f[82] = vp1.height;
+          f[96] = vp0.x;
+          f[97] = vp0.y;
+          f[98] = vp0.width;
+          f[99] = vp0.height;
+          f[100] = vp1.x;
+          f[101] = vp1.y;
+          f[102] = vp1.width;
+          f[103] = vp1.height;
 
           var heap = m["HEAPF32"];
           if (!heap) return;
