@@ -14,7 +14,7 @@ npm run dev
 `npm run build` publishes the Svelte site to `FenixWeb/docs/ShaderSaver`.
 The page fetches `FragmentShader.glsl` for its editor and sends debounced edits
 to the WebGL renderer; a shader that fails to compile leaves the last working
-shader in place.
+shader in place. The editor UI is loaded from the Monaco Editor CDN.
 
 ## Need an official Svelte framework?
 

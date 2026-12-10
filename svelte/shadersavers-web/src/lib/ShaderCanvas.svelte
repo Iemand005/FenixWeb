@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte'
+  import ShaderEditor from './ShaderEditor.svelte'
 
   /** @type {HTMLCanvasElement | undefined} */
   let canvas
@@ -175,16 +176,7 @@
       Reset
     </button>
   </header>
-  <label class="sr-only" for="shader-source">GLSL fragment shader source</label>
-  <textarea
-    id="shader-source"
-    bind:value={shaderSource}
-    oninput={scheduleCompile}
-    spellcheck="false"
-    autocomplete="off"
-    autocapitalize="off"
-    autocorrect="off"
-  ></textarea>
+  <ShaderEditor bind:value={shaderSource} onChange={scheduleCompile} />
   <p class="editor-hint">
     Changes compile as you type. If compilation fails, the last working shader stays on screen.
   </p>
@@ -255,39 +247,9 @@
     font: 11px/1.5 "Segoe UI Mono", Consolas, monospace;
   }
 
-  textarea {
-    display: block;
-    width: 100%;
-    min-height: 360px;
-    padding: 14px;
-    resize: vertical;
-    border: 1px solid #303033;
-    border-radius: 3px;
-    outline: none;
-    background: #0c0d0f;
-    color: #e6e2dc;
-    font: 12px/1.55 "Segoe UI Mono", Consolas, monospace;
-    tab-size: 4;
-  }
-
-  textarea:focus {
-    border-color: #df8d64;
-  }
-
   .editor-hint {
     margin-top: 10px;
     color: #77787a;
-  }
-
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
   }
 
   .runtime-status,
