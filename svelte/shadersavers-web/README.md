@@ -1,7 +1,8 @@
 # ShaderSavers Web
 
 This Svelte page hosts the ShaderSaver WebGL canvas. Build the Emscripten
-`ShaderSaver` target first so its runtime files are staged in `public/shadersaver`:
+`ShaderSaver` target once; the Vite `dev` and `build` scripts stage its runtime
+files from `FenixWeb/docs/ShaderSaver` into `public`:
 
 ```powershell
 cmake --preset Emscripten-Release
@@ -11,6 +12,9 @@ npm run dev
 ```
 
 `npm run build` publishes the Svelte site to `FenixWeb/docs/ShaderSaver`.
+The page fetches `FragmentShader.glsl` for its editor and sends debounced edits
+to the WebGL renderer; a shader that fails to compile leaves the last working
+shader in place.
 
 ## Need an official Svelte framework?
 

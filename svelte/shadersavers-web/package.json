@@ -4,7 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/stage-shadersaver-runtime.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/stage-shadersaver-runtime.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },

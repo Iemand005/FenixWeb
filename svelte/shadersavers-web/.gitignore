@@ -11,7 +11,9 @@ node_modules
 dist
 dist-ssr
 *.local
-public/shadersaver/
+public/ShaderSaver.data
+public/ShaderSaver.js
+public/ShaderSaver.wasm
 
 # Editor directories and files
 .vscode/*
