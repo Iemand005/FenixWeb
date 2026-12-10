@@ -1,10 +1,15 @@
-# Svelte + Vite
+# ShaderSavers Web
 
-This template should help get you started developing with Svelte in Vite.
+This Svelte page hosts the ShaderSaver WebGL canvas. Build the Emscripten
+`ShaderSaver` target first so its runtime files are staged in `public/shadersaver`:
 
-## Recommended IDE Setup
+```powershell
+cmake --build build\root-emscripten-check --target ShaderSaver
+cd FenixWeb\svelte\shadersavers-web
+npm run dev
+```
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).
+`npm run build` publishes the Svelte site to `FenixWeb/docs/ShaderSaver`.
 
 ## Need an official Svelte framework?
 
