@@ -128,65 +128,83 @@
   }
 </script>
 
-<section class="viewer" bind:this={viewer} aria-label="Live ShaderSaver canvas">
-  <canvas
-    id="canvas"
-    bind:this={canvas}
-    aria-label="Live WebGL fragment shader"
-    tabindex="0"
-  ></canvas>
-
-  <div class="hud">
-    {#if errorMessage}
-      <p class="error" role="alert">{errorMessage}</p>
-    {:else}
-      <span class="runtime-status"><i></i>{status}</span>
-    {/if}
-    <button
-      type="button"
-      aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-      title={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-      onclick={toggleFullscreen}
-    >
-      {#if fullscreen}
-        <svg viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M7 3v4H3M13 3v4h4M7 17v-4H3m10 4v-4h4" />
-        </svg>
+<div class="workspace">
+  <section class="preview-pane" bind:this={viewer} aria-label="Live ShaderSaver canvas">
+    <div class="preview-toolbar">
+      {#if errorMessage}
+        <p class="error" role="alert">{errorMessage}</p>
       {:else}
-        <svg viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M3 7V3h4m6 0h4v4M17 13v4h-4m-6 0H3v-4" />
-        </svg>
+        <span class="runtime-status"><i></i>{status}</span>
       {/if}
-    </button>
-  </div>
-</section>
-
-<section class="editor" aria-label="Fragment shader editor">
-  <header class="editor-header">
-    <div>
-      <p class="eyebrow">FRAGMENT SHADER</p>
-      <p class="shader-status" aria-live="polite">{shaderStatus}</p>
+      <button
+        class="fullscreen-button"
+        type="button"
+        aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+        title={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+        onclick={toggleFullscreen}
+      >
+        {#if fullscreen}
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M7 3v4H3M13 3v4h4M7 17v-4H3m10 4v-4h4" />
+          </svg>
+        {:else}
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 7V3h4m6 0h4v4M17 13v4h-4m-6 0H3v-4" />
+          </svg>
+        {/if}
+      </button>
     </div>
-    <button
-      class="reset-button"
-      type="button"
-      onclick={resetShader}
-      disabled={!defaultShaderSource}
-    >
-      Reset
-    </button>
-  </header>
-  <ShaderEditor bind:value={shaderSource} onChange={scheduleCompile} />
-  <p class="editor-hint">
-    Changes compile as you type. If compilation fails, the last working shader stays on screen.
-  </p>
-</section>
+    <div class="canvas-frame">
+      <canvas id="canvas" bind:this={canvas} aria-label="Live WebGL fragment shader"></canvas>
+    </div>
+  </section>
+
+  <section class="editor" aria-label="Fragment shader editor">
+    <header class="editor-header">
+      <div>
+        <p class="eyebrow">FRAGMENT SHADER</p>
+        <p class="shader-status" aria-live="polite">{shaderStatus}</p>
+      </div>
+      <button
+        class="reset-button"
+        type="button"
+        onclick={resetShader}
+        disabled={!defaultShaderSource}
+      >
+        Reset
+      </button>
+    </header>
+    <ShaderEditor bind:value={shaderSource} onChange={scheduleCompile} />
+    <p class="editor-hint">
+      Changes compile as you type. If compilation fails, the last working shader stays on screen.
+    </p>
+  </section>
+</div>
 
 <style>
-  .viewer {
-    position: relative;
-    isolation: isolate;
-    width: 100%;
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+  }
+
+  .preview-pane {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+
+  .preview-toolbar {
+    display: flex;
+    min-height: 36px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 8px;
+  }
+
+  .canvas-frame {
     height: clamp(320px, 62vh, 640px);
     overflow: hidden;
     border: 1px solid #303033;
@@ -194,11 +212,19 @@
     background: #070609;
   }
 
-  .viewer:fullscreen {
+  .preview-pane:fullscreen {
     width: 100vw;
     height: 100dvh;
+    padding: 16px;
     border: 0;
     border-radius: 0;
+    background: #101113;
+  }
+
+  .preview-pane:fullscreen .canvas-frame {
+    height: auto;
+    min-height: 0;
+    flex: 1;
   }
 
   canvas {
@@ -207,21 +233,11 @@
     height: 100%;
     background: #070609;
     outline: none;
-    touch-action: none;
-  }
-
-  .hud {
-    position: absolute;
-    inset: auto 16px 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
     pointer-events: none;
   }
 
   .editor {
-    margin-top: 16px;
+    min-width: 0;
     padding: 18px;
     border: 1px solid #303033;
     border-radius: 5px;
@@ -281,7 +297,7 @@
     color: #ffb4a7;
   }
 
-  .hud button {
+  .fullscreen-button {
     display: grid;
     width: 36px;
     height: 36px;
@@ -291,10 +307,9 @@
     background: rgb(12 12 14 / 76%);
     color: #f3f1ed;
     cursor: pointer;
-    pointer-events: auto;
   }
 
-  .hud button:hover {
+  .fullscreen-button:hover {
     background: #29292c;
   }
 
@@ -329,5 +344,16 @@
     stroke: currentColor;
     stroke-linecap: square;
     stroke-width: 1.4;
+  }
+
+  @media (max-width: 760px) {
+    .workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .canvas-frame {
+      height: min(58vh, 520px);
+      min-height: 320px;
+    }
   }
 </style>

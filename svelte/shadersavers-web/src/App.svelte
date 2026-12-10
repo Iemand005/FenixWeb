@@ -12,10 +12,6 @@
 
 <main>
   <header class="topbar">
-    <a class="wordmark" href="./" aria-label="Fenix ShaderSavers home">
-      FENIX<span> / SHADERSAVERS</span>
-    </a>
-    <span class="platform">REAL-TIME GRAPHICS <i></i> WEBGL 2</span>
   </header>
 
   <ShaderCanvas />

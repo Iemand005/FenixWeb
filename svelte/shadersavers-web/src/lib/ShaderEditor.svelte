@@ -151,7 +151,8 @@
   .editor-container {
     position: relative;
     width: 100%;
-    min-height: 360px;
+    height: clamp(320px, 62vh, 640px);
+    min-height: 320px;
     overflow: hidden;
     border: 1px solid #303033;
     border-radius: 3px;
