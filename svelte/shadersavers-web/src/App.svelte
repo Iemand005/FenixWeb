@@ -18,14 +18,6 @@
     <span class="platform">REAL-TIME GRAPHICS <i></i> WEBGL 2</span>
   </header>
 
-  <section class="intro">
-    <p class="eyebrow">FRAGMENT STUDY <span>001</span></p>
-    <h1>Color in<br /><span>constant motion.</span></h1>
-    <p class="summary">
-      A live shader rendered in your browser. No video, no frames—just pixels.
-    </p>
-  </section>
-
   <ShaderCanvas />
 
   <footer>
