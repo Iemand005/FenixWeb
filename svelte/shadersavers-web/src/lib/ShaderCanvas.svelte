@@ -60,7 +60,7 @@
     if (!canvas) return
 
     let mounted = true
-    fetch(`${import.meta.env.BASE_URL}FragmentShader.glsl`)
+    fetch(`${import.meta.env.BASE_URL}FragmentShaderES.glsl`)
       .then((response) => {
         if (!response.ok) throw new Error(`Could not load default shader (${response.status}).`)
         return response.text()
