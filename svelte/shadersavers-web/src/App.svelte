@@ -10,6 +10,4 @@
   />
 </svelte:head>
 
-<main>
-  <ShaderCanvas />
-</main>
+<ShaderCanvas />
