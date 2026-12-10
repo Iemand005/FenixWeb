@@ -4,7 +4,8 @@ This Svelte page hosts the ShaderSaver WebGL canvas. Build the Emscripten
 `ShaderSaver` target first so its runtime files are staged in `public/shadersaver`:
 
 ```powershell
-cmake --build build\root-emscripten-check --target ShaderSaver
+cmake --preset Emscripten-Release
+cmake --build --preset Emscripten-Release --target ShaderSaver
 cd FenixWeb\svelte\shadersavers-web
 npm run dev
 ```
