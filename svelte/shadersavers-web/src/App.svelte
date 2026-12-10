@@ -11,13 +11,5 @@
 </svelte:head>
 
 <main>
-  <header class="topbar">
-  </header>
-
   <ShaderCanvas />
-
-  <footer>
-    <span>FENIX / SHADERSAVERS</span>
-    <span>SDL3 <i></i> WEBGL 2</span>
-  </footer>
 </main>
