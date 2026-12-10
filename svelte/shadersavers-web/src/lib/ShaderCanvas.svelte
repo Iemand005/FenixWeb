@@ -60,7 +60,7 @@
     if (!canvas) return
 
     let mounted = true
-    fetch(`${import.meta.env.BASE_URL}FragmentShaderES.glsl`)
+    fetch(`${import.meta.env.BASE_URL}FragmentShaderES.glsl`, { cache: 'no-store' })
       .then((response) => {
         if (!response.ok) throw new Error(`Could not load default shader (${response.status}).`)
         return response.text()
@@ -130,6 +130,9 @@
 
 <div class="workspace">
   <section class="preview-pane" bind:this={viewer} aria-label="Live ShaderSaver canvas">
+    <div class="canvas-frame">
+      <canvas id="canvas" bind:this={canvas} aria-label="Live WebGL fragment shader"></canvas>
+    </div>
     <div class="preview-toolbar">
       {#if errorMessage}
         <p class="error" role="alert">{errorMessage}</p>
@@ -153,9 +156,6 @@
           </svg>
         {/if}
       </button>
-    </div>
-    <div class="canvas-frame">
-      <canvas id="canvas" bind:this={canvas} aria-label="Live WebGL fragment shader"></canvas>
     </div>
   </section>
 
