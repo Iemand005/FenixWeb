@@ -150,9 +150,9 @@
 <style>
   .editor-container {
     position: relative;
+    flex: 1;
     width: 100%;
-    height: clamp(320px, 62vh, 640px);
-    min-height: 320px;
+    min-height: 0;
     overflow: hidden;
     border: 1px solid #303033;
     border-radius: 3px;
@@ -168,5 +168,12 @@
 
   .editor-message.error {
     color: #ffb4a7;
+  }
+
+  @media (max-width: 760px) {
+    .editor-container {
+      height: clamp(320px, 62vh, 640px);
+      min-height: 320px;
+    }
   }
 </style>

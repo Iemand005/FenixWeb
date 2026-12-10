@@ -32,8 +32,8 @@ a {
 }
 
 #app {
-  width: min(1120px, calc(100% - 64px));
-  min-height: 100vh;
+  width: calc(100% - 40px);
+  height: calc(100vh - 40px);
   margin: 20px;
   display: flex;
   flex-direction: column;
@@ -124,6 +124,9 @@ footer {
 @media (max-width: 640px) {
   #app {
     width: calc(100% - 36px);
+    height: auto;
+    min-height: calc(100vh - 36px);
+    margin: 18px;
   }
 
   .topbar {

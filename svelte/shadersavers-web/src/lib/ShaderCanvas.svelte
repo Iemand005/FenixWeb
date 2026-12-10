@@ -183,14 +183,15 @@
 
 <style>
   .workspace {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
+    display: flex;
+    flex: 1;
+    align-items: stretch;
     gap: 16px;
   }
 
   .preview-pane {
     display: flex;
+    flex: 1 1 0;
     min-width: 0;
     flex-direction: column;
   }
@@ -205,7 +206,8 @@
   }
 
   .canvas-frame {
-    height: clamp(320px, 62vh, 640px);
+    flex: 1;
+    min-height: 320px;
     overflow: hidden;
     border: 1px solid #303033;
     border-radius: 5px;
@@ -237,6 +239,9 @@
   }
 
   .editor {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
     min-width: 0;
     padding: 18px;
     border: 1px solid #303033;
@@ -348,12 +353,19 @@
 
   @media (max-width: 760px) {
     .workspace {
-      grid-template-columns: minmax(0, 1fr);
+      flex-direction: column;
+      flex: none;
     }
 
     .canvas-frame {
       height: min(58vh, 520px);
       min-height: 320px;
+      flex: none;
+    }
+
+    .preview-pane,
+    .editor {
+      flex: none;
     }
   }
 </style>
