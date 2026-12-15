@@ -359,7 +359,26 @@ mergeInto(LibraryManager.library, {
     var state = m["__feWebXR"] || {};
     var source = hand === 0 ? state.leftSource : state.rightSource;
     var gamepad = source && source['gamepad'];
-    var actuator = gamepad && gamepad['hapticActuators'] && gamepad['hapticActuators'][0];
-    if (actuator && typeof actuator.pulse === 'function') actuator.pulse(amplitude, durationMs);
+    var actuators = gamepad && (gamepad['hapticActuators'] || (gamepad['vibrationActuator'] ? [gamepad['vibrationActuator']] : null));
+    var actuator = actuators && actuators[0];
+    if (!actuator) return;
+    var amp = Math.max(0, Math.min(1, +amplitude || 0));
+    var dur = Math.max(1, (durationMs | 0));
+    try {
+      if (typeof actuator.playEffect === 'function') {
+        var p = actuator.playEffect('dual-rumble', {
+          duration: dur,
+          startDelay: 0,
+          strongMagnitude: amp,
+          weakMagnitude: Math.max(0, Math.min(1, amp * 0.5))
+        });
+        if (p && typeof p.catch === 'function') p.catch(function() {});
+        return;
+      }
+      if (typeof actuator.pulse === 'function') {
+        var p2 = actuator.pulse(amp, dur);
+        if (p2 && typeof p2.catch === 'function') p2.catch(function() {});
+      }
+    } catch (e) {}
   }
 });
