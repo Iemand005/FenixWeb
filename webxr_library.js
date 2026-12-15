@@ -436,15 +436,17 @@ mergeInto(LibraryManager.library, {
           if (pressed(left, 5)) held |= 1 << 1;
           if (pressed(right, 4)) held |= 1 << 2;
           if (pressed(right, 5)) held |= 1 << 3;
-          if (pressed(left, 0)) held |= 1 << 4;
-          if (pressed(right, 0)) held |= 1 << 5;
+          // Trigger: prefer gamepad button 0, but also accept WebXR select events.
+          if (pressed(left, 0) || state.leftSelect) held |= 1 << 4;
+          if (pressed(right, 0) || state.rightSelect) held |= 1 << 5;
 
           var grip = 0;
           // Standard "xr-standard" mapping: button 1 is the squeeze/grip.
           // Some runtimes/emulators may expose squeeze differently; fall back to any
           // non-trigger, non-face, non-thumbstick pressed button that looks like a grip.
-          if (pressed(left, 1)) grip |= 1;
-          if (pressed(right, 1)) grip |= 2;
+          // Also accept WebXR squeeze events as a runtime-agnostic fallback.
+          if (pressed(left, 1) || state.leftSqueeze) grip |= 1;
+          if (pressed(right, 1) || state.rightSqueeze) grip |= 2;
           var gripFallbackLeft = -1;
           var gripFallbackRight = -1;
           if (!(grip & 1) && left && left['gamepad'] && left['gamepad'].buttons) {
