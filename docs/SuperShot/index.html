@@ -263,7 +263,8 @@
                 return;
               }
               var views = pose.views;
-              var needed = 104;
+              // 104 floats: legacy packet. +2 floats: left/right analog grip values (0..1).
+              var needed = 106;
               if (!state.framePtr || state.frameCapacity < needed) {
                 if (state.framePtr && typeof m._free === 'function') m._free(state.framePtr);
                 state.framePtr = typeof m._malloc === 'function' ? m._malloc(needed * 4) : 0;
@@ -357,7 +358,18 @@
               }
               var held=0; if(pressed(left,4)) held|=1; if(pressed(left,5)) held|=2; if(pressed(right,4)) held|=4; if(pressed(right,5)) held|=8; if(pressed(left,0)||state.leftSelect) held|=16; if(pressed(right,0)||state.rightSelect) held|=32;
               var grip=0; if(pressed(left,1)||state.leftSqueeze) grip|=1; if(pressed(right,1)||state.rightSqueeze) grip|=2;
+              // Analog grip values (0..1) for hand animation. Prefer xr-standard squeeze axis.
+              function axisValue(source,index){ var b = source && source.gamepad && source.gamepad.buttons ? source.gamepad.buttons[index] : null; return b ? (+b.value||0) : 0; }
+              var leftGripValue = axisValue(left,1);
+              var rightGripValue = axisValue(right,1);
+              if (state.leftSqueeze) leftGripValue = Math.max(leftGripValue, 1);
+              if (state.rightSqueeze) rightGripValue = Math.max(rightGripValue, 1);
+              if ((grip & 1) && leftGripValue <= 0) leftGripValue = 1;
+              if ((grip & 2) && rightGripValue <= 0) rightGripValue = 1;
+              leftGripValue = Math.max(0, Math.min(1, leftGripValue));
+              rightGripValue = Math.max(0, Math.min(1, rightGripValue));
               f[92]=held; f[93]=held & ~state.prevButtons; f[94]=grip; f[95]=grip & ~state.prevGrip; state.prevButtons=held; state.prevGrip=grip;
+              f[104]=leftGripValue; f[105]=rightGripValue;
               var vp0 = state.layer.getViewport(views[0]);
               var vp1 = views.length > 1 ? state.layer.getViewport(views[1]) : vp0;
               f[96]=vp0.x; f[97]=vp0.y; f[98]=vp0.width; f[99]=vp0.height;
