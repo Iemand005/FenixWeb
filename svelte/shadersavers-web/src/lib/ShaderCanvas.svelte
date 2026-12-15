@@ -191,7 +191,7 @@
 
   .preview-pane {
     display: flex;
-    flex: 1 1 0;
+    flex: 0 0 calc((100% - 16px) / 2);
     min-width: 0;
     flex-direction: column;
   }
@@ -240,7 +240,7 @@
 
   .editor {
     display: flex;
-    flex: 1 1 0;
+    flex: 0 0 calc((100% - 16px) / 2);
     flex-direction: column;
     min-width: 0;
     padding: 18px;
@@ -366,6 +366,7 @@
     .preview-pane,
     .editor {
       flex: none;
+      width: 100%;
     }
   }
 </style>

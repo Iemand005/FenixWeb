@@ -172,6 +172,7 @@
 
   @media (max-width: 760px) {
     .editor-container {
+      flex: none;
       height: clamp(320px, 62vh, 640px);
       min-height: 320px;
     }
