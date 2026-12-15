@@ -76,7 +76,7 @@ var ENVIRONMENT_IS_SHELL = !ENVIRONMENT_IS_WEB && !ENVIRONMENT_IS_NODE && !ENVIR
 
 // --pre-jses are emitted after the Module integration code, so that they can
 // refer to Module (if they choose; they can also define Module)
-// include: C:\Users\Lasse\AppData\Local\Temp\tmppygwp91n.js
+// include: C:\Users\Lasse\AppData\Local\Temp\tmpz8ggn4m8.js
 
   if (!Module['expectedDataFileDownloads']) Module['expectedDataFileDownloads'] = 0;
   Module['expectedDataFileDownloads']++;
@@ -210,21 +210,21 @@ Module['FS_createPath']("/resources", "textures", true, true);
 
   })();
 
-// end include: C:\Users\Lasse\AppData\Local\Temp\tmppygwp91n.js
-// include: C:\Users\Lasse\AppData\Local\Temp\tmpfp3l10ev.js
+// end include: C:\Users\Lasse\AppData\Local\Temp\tmpz8ggn4m8.js
+// include: C:\Users\Lasse\AppData\Local\Temp\tmp33438p7d.js
 
     // All the pre-js content up to here must remain later on, we need to run
     // it.
     if ((typeof ENVIRONMENT_IS_WASM_WORKER !== 'undefined' && ENVIRONMENT_IS_WASM_WORKER) || (typeof ENVIRONMENT_IS_PTHREAD !== 'undefined' && ENVIRONMENT_IS_PTHREAD) || (typeof ENVIRONMENT_IS_AUDIO_WORKLET !== 'undefined' && ENVIRONMENT_IS_AUDIO_WORKLET)) Module['preRun'] = [];
     var necessaryPreJSTasks = Module['preRun'].slice();
-  // end include: C:\Users\Lasse\AppData\Local\Temp\tmpfp3l10ev.js
-// include: C:\Users\Lasse\AppData\Local\Temp\tmp0agpof_2.js
+  // end include: C:\Users\Lasse\AppData\Local\Temp\tmp33438p7d.js
+// include: C:\Users\Lasse\AppData\Local\Temp\tmpqm97muwb.js
 
     if (!Module['preRun']) throw 'Module.preRun should exist because file support used it; did a pre-js delete it?';
     necessaryPreJSTasks.forEach((task) => {
       if (!Module['preRun'].includes(task)) throw 'All preRun tasks that exist before user pre-js code should remain after; did you replace Module or modify Module.preRun?';
     });
-  // end include: C:\Users\Lasse\AppData\Local\Temp\tmp0agpof_2.js
+  // end include: C:\Users\Lasse\AppData\Local\Temp\tmpqm97muwb.js
 
 
 var programArgs = [];
@@ -1407,20 +1407,6 @@ async function createWasm() {
             } else if (gripFallbackRight < 0) {
               state.lastGripFallbackRight = -1;
             }
-
-            // Analog grip values (0..1). Prefer xr-standard squeeze button value.
-            // Fall back to a detected non-standard grip button, then to squeeze-event
-            // state (binary) when the runtime does not expose gamepad button values.
-            var leftGripValue = buttonValue(left, 1);
-            var rightGripValue = buttonValue(right, 1);
-            if (gripFallbackLeft >= 0) leftGripValue = Math.max(leftGripValue, buttonValue(left, gripFallbackLeft));
-            if (gripFallbackRight >= 0) rightGripValue = Math.max(rightGripValue, buttonValue(right, gripFallbackRight));
-            if (state.leftSqueeze) leftGripValue = Math.max(leftGripValue, 1);
-            if (state.rightSqueeze) rightGripValue = Math.max(rightGripValue, 1);
-            if ((grip & 1) && leftGripValue <= 0) leftGripValue = 1;
-            if ((grip & 2) && rightGripValue <= 0) rightGripValue = 1;
-            leftGripValue = Math.max(0, Math.min(1, leftGripValue));
-            rightGripValue = Math.max(0, Math.min(1, rightGripValue));
   
             // Analog grip values (0..1). Prefer xr-standard squeeze button value.
             // Fall back to a detected non-standard grip button, then to squeeze-event
@@ -1429,10 +1415,10 @@ async function createWasm() {
             var rightGripValue = buttonValue(right, 1);
             if (gripFallbackLeft >= 0) leftGripValue = Math.max(leftGripValue, buttonValue(left, gripFallbackLeft));
             if (gripFallbackRight >= 0) rightGripValue = Math.max(rightGripValue, buttonValue(right, gripFallbackRight));
-            if (state.leftSqueeze) leftGripValue = Math.max(leftGripValue, 1);
-            if (state.rightSqueeze) rightGripValue = Math.max(rightGripValue, 1);
-            if ((grip & 1) && leftGripValue <= 0) leftGripValue = 1;
-            if ((grip & 2) && rightGripValue <= 0) rightGripValue = 1;
+            // IWER exposes analog squeeze as gamepad.buttons[1].value (0..1).
+            // Use squeeze events only as a binary fallback when no analog value exists.
+            if (leftGripValue <= 0 && (state.leftSqueeze || (grip & 1))) leftGripValue = 1;
+            if (rightGripValue <= 0 && (state.rightSqueeze || (grip & 2))) rightGripValue = 1;
             leftGripValue = Math.max(0, Math.min(1, leftGripValue));
             rightGripValue = Math.max(0, Math.min(1, rightGripValue));
   

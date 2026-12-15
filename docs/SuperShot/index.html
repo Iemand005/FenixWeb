@@ -362,10 +362,10 @@
               function axisValue(source,index){ var b = source && source.gamepad && source.gamepad.buttons ? source.gamepad.buttons[index] : null; return b ? (+b.value||0) : 0; }
               var leftGripValue = axisValue(left,1);
               var rightGripValue = axisValue(right,1);
-              if (state.leftSqueeze) leftGripValue = Math.max(leftGripValue, 1);
-              if (state.rightSqueeze) rightGripValue = Math.max(rightGripValue, 1);
-              if ((grip & 1) && leftGripValue <= 0) leftGripValue = 1;
-              if ((grip & 2) && rightGripValue <= 0) rightGripValue = 1;
+              // IWER exposes analog squeeze as gamepad.buttons[1].value (0..1).
+              // Use squeeze events only as a binary fallback when no analog value exists.
+              if (leftGripValue <= 0 && (state.leftSqueeze || (grip & 1))) leftGripValue = 1;
+              if (rightGripValue <= 0 && (state.rightSqueeze || (grip & 2))) rightGripValue = 1;
               leftGripValue = Math.max(0, Math.min(1, leftGripValue));
               rightGripValue = Math.max(0, Math.min(1, rightGripValue));
               f[92]=held; f[93]=held & ~state.prevButtons; f[94]=grip; f[95]=grip & ~state.prevGrip; state.prevButtons=held; state.prevGrip=grip;

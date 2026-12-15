@@ -478,16 +478,15 @@ mergeInto(LibraryManager.library, {
           }
 
           // Analog grip values (0..1). Prefer xr-standard squeeze button value.
+          // IWER/WebXR exposes analog squeeze as gamepad.buttons[1].value (0..1).
           // Fall back to a detected non-standard grip button, then to squeeze-event
-          // state (binary) when the runtime does not expose gamepad button values.
+          // state (binary) only when no analog value is available.
           var leftGripValue = buttonValue(left, 1);
           var rightGripValue = buttonValue(right, 1);
           if (gripFallbackLeft >= 0) leftGripValue = Math.max(leftGripValue, buttonValue(left, gripFallbackLeft));
           if (gripFallbackRight >= 0) rightGripValue = Math.max(rightGripValue, buttonValue(right, gripFallbackRight));
-          if (state.leftSqueeze) leftGripValue = Math.max(leftGripValue, 1);
-          if (state.rightSqueeze) rightGripValue = Math.max(rightGripValue, 1);
-          if ((grip & 1) && leftGripValue <= 0) leftGripValue = 1;
-          if ((grip & 2) && rightGripValue <= 0) rightGripValue = 1;
+          if (leftGripValue <= 0 && (state.leftSqueeze || (grip & 1))) leftGripValue = 1;
+          if (rightGripValue <= 0 && (state.rightSqueeze || (grip & 2))) rightGripValue = 1;
           leftGripValue = Math.max(0, Math.min(1, leftGripValue));
           rightGripValue = Math.max(0, Math.min(1, rightGripValue));
 
@@ -572,6 +571,7 @@ mergeInto(LibraryManager.library, {
     } catch (e) {}
   }
 });
+
 
 
 
