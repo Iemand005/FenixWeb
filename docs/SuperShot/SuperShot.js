@@ -1152,7 +1152,8 @@ async function createWasm() {
             if (!pose || !state.layer) return;
   
             var views = pose.views;
-            var needed = 104;
+            // 104 floats: existing packet. +2 floats: left/right analog grip values.
+            var needed = 106;
             if (!state.framePtr || state.frameCapacity < needed) {
               if (state.framePtr && typeof m["_free"] === 'function') m["_free"](state.framePtr);
               state.framePtr = typeof m["_malloc"] === 'function' ? m["_malloc"](needed * 4) : 0;
@@ -1384,6 +1385,9 @@ async function createWasm() {
             f[95] = grip & ~state.prevGrip;
             state.prevButtons = held;
             state.prevGrip = grip;
+            // Extra analog grip values for engine hand animation.
+            f[104] = leftGripValue;
+            f[105] = rightGripValue;
   
             var vp0 = state.layer['getViewport'](views[0]);
             var vp1 = views.length > 1 ? state.layer['getViewport'](views[1]) : vp0;
