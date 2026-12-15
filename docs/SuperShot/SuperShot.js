@@ -76,7 +76,7 @@ var ENVIRONMENT_IS_SHELL = !ENVIRONMENT_IS_WEB && !ENVIRONMENT_IS_NODE && !ENVIR
 
 // --pre-jses are emitted after the Module integration code, so that they can
 // refer to Module (if they choose; they can also define Module)
-// include: C:\Users\Lasse\AppData\Local\Temp\tmp3p5gt0vy.js
+// include: C:\Users\Lasse\AppData\Local\Temp\tmp3bhs9uxu.js
 
   if (!Module['expectedDataFileDownloads']) Module['expectedDataFileDownloads'] = 0;
   Module['expectedDataFileDownloads']++;
@@ -210,21 +210,21 @@ Module['FS_createPath']("/resources", "textures", true, true);
 
   })();
 
-// end include: C:\Users\Lasse\AppData\Local\Temp\tmp3p5gt0vy.js
-// include: C:\Users\Lasse\AppData\Local\Temp\tmpq3lbt9j1.js
+// end include: C:\Users\Lasse\AppData\Local\Temp\tmp3bhs9uxu.js
+// include: C:\Users\Lasse\AppData\Local\Temp\tmpk623kxvd.js
 
     // All the pre-js content up to here must remain later on, we need to run
     // it.
     if ((typeof ENVIRONMENT_IS_WASM_WORKER !== 'undefined' && ENVIRONMENT_IS_WASM_WORKER) || (typeof ENVIRONMENT_IS_PTHREAD !== 'undefined' && ENVIRONMENT_IS_PTHREAD) || (typeof ENVIRONMENT_IS_AUDIO_WORKLET !== 'undefined' && ENVIRONMENT_IS_AUDIO_WORKLET)) Module['preRun'] = [];
     var necessaryPreJSTasks = Module['preRun'].slice();
-  // end include: C:\Users\Lasse\AppData\Local\Temp\tmpq3lbt9j1.js
-// include: C:\Users\Lasse\AppData\Local\Temp\tmp66xu0wdv.js
+  // end include: C:\Users\Lasse\AppData\Local\Temp\tmpk623kxvd.js
+// include: C:\Users\Lasse\AppData\Local\Temp\tmp_428emg_.js
 
     if (!Module['preRun']) throw 'Module.preRun should exist because file support used it; did a pre-js delete it?';
     necessaryPreJSTasks.forEach((task) => {
       if (!Module['preRun'].includes(task)) throw 'All preRun tasks that exist before user pre-js code should remain after; did you replace Module or modify Module.preRun?';
     });
-  // end include: C:\Users\Lasse\AppData\Local\Temp\tmp66xu0wdv.js
+  // end include: C:\Users\Lasse\AppData\Local\Temp\tmp_428emg_.js
 
 
 var programArgs = [];
@@ -1472,27 +1472,45 @@ async function createWasm() {
       var state = m["__feWebXR"] || {};
       var source = hand === 0 ? state.leftSource : state.rightSource;
       var gamepad = source && source['gamepad'];
-      var actuators = gamepad && (gamepad['hapticActuators'] || (gamepad['vibrationActuator'] ? [gamepad['vibrationActuator']] : null));
-      var actuator = actuators && actuators[0];
-      if (!actuator) return;
+      var actuators = [];
+      if (gamepad && gamepad['hapticActuators']) {
+        for (var i = 0; i < gamepad['hapticActuators'].length; ++i) {
+          if (gamepad['hapticActuators'][i]) actuators.push(gamepad['hapticActuators'][i]);
+        }
+      }
+      if (gamepad && gamepad['vibrationActuator']) actuators.push(gamepad['vibrationActuator']);
+      if (!actuators.length) {
+        if (!state._feNoHapticLogged) {
+          state._feNoHapticLogged = true;
+          console.warn('[FenixWebXR] No haptic actuator on', hand === 0 ? 'left' : 'right', 'source=', !!source, 'gamepad=', !!gamepad);
+        }
+        return;
+      }
       var amp = Math.max(0, Math.min(1, +amplitude || 0));
       var dur = Math.max(1, (durationMs | 0));
-      try {
-        if (typeof actuator.playEffect === 'function') {
-          var p = actuator.playEffect('dual-rumble', {
-            duration: dur,
-            startDelay: 0,
-            strongMagnitude: amp,
-            weakMagnitude: Math.max(0, Math.min(1, amp * 0.5))
-          });
-          if (p && typeof p.catch === 'function') p.catch(function() {});
-          return;
+      for (var j = 0; j < actuators.length; ++j) {
+        var actuator = actuators[j];
+        if (!actuator) continue;
+        try {
+          if (typeof actuator.playEffect === 'function') {
+            var p = actuator.playEffect('dual-rumble', {
+              duration: dur,
+              startDelay: 0,
+              strongMagnitude: amp,
+              weakMagnitude: Math.max(0, Math.min(1, amp * 0.5))
+            });
+            if (p && typeof p.then === 'function') p.catch(function() {});
+            return;
+          }
+          if (typeof actuator.pulse === 'function') {
+            var p2 = actuator.pulse(amp, dur);
+            if (p2 && typeof p2.then === 'function') p2.catch(function() {});
+            return;
+          }
+        } catch (e) {
+          console.warn('[FenixWebXR] Haptic call failed', e);
         }
-        if (typeof actuator.pulse === 'function') {
-          var p2 = actuator.pulse(amp, dur);
-          if (p2 && typeof p2.catch === 'function') p2.catch(function() {});
-        }
-      } catch (e) {}
+      }
     }
   /** @type {!Uint8Array} */
   var HEAPU8;

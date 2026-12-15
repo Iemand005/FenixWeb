@@ -548,27 +548,45 @@ mergeInto(LibraryManager.library, {
     var state = m["__feWebXR"] || {};
     var source = hand === 0 ? state.leftSource : state.rightSource;
     var gamepad = source && source['gamepad'];
-    var actuators = gamepad && (gamepad['hapticActuators'] || (gamepad['vibrationActuator'] ? [gamepad['vibrationActuator']] : null));
-    var actuator = actuators && actuators[0];
-    if (!actuator) return;
+    var actuators = [];
+    if (gamepad && gamepad['hapticActuators']) {
+      for (var i = 0; i < gamepad['hapticActuators'].length; ++i) {
+        if (gamepad['hapticActuators'][i]) actuators.push(gamepad['hapticActuators'][i]);
+      }
+    }
+    if (gamepad && gamepad['vibrationActuator']) actuators.push(gamepad['vibrationActuator']);
+    if (!actuators.length) {
+      if (!state._feNoHapticLogged) {
+        state._feNoHapticLogged = true;
+        console.warn('[FenixWebXR] No haptic actuator on', hand === 0 ? 'left' : 'right', 'source=', !!source, 'gamepad=', !!gamepad);
+      }
+      return;
+    }
     var amp = Math.max(0, Math.min(1, +amplitude || 0));
     var dur = Math.max(1, (durationMs | 0));
-    try {
-      if (typeof actuator.playEffect === 'function') {
-        var p = actuator.playEffect('dual-rumble', {
-          duration: dur,
-          startDelay: 0,
-          strongMagnitude: amp,
-          weakMagnitude: Math.max(0, Math.min(1, amp * 0.5))
-        });
-        if (p && typeof p.catch === 'function') p.catch(function() {});
-        return;
+    for (var j = 0; j < actuators.length; ++j) {
+      var actuator = actuators[j];
+      if (!actuator) continue;
+      try {
+        if (typeof actuator.playEffect === 'function') {
+          var p = actuator.playEffect('dual-rumble', {
+            duration: dur,
+            startDelay: 0,
+            strongMagnitude: amp,
+            weakMagnitude: Math.max(0, Math.min(1, amp * 0.5))
+          });
+          if (p && typeof p.then === 'function') p.catch(function() {});
+          return;
+        }
+        if (typeof actuator.pulse === 'function') {
+          var p2 = actuator.pulse(amp, dur);
+          if (p2 && typeof p2.then === 'function') p2.catch(function() {});
+          return;
+        }
+      } catch (e) {
+        console.warn('[FenixWebXR] Haptic call failed', e);
       }
-      if (typeof actuator.pulse === 'function') {
-        var p2 = actuator.pulse(amp, dur);
-        if (p2 && typeof p2.catch === 'function') p2.catch(function() {});
-      }
-    } catch (e) {}
+    }
   }
 });
 
