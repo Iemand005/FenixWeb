@@ -1103,11 +1103,38 @@ async function createWasm() {
           if (typeof m["_FE_WebXR_ResumeLoop"] === 'function') m["_FE_WebXR_ResumeLoop"]();
           notify('fenix-webxr-session-end');
         });
+        state.leftSqueeze = false;
+        state.rightSqueeze = false;
+        state.leftSelect = false;
+        state.rightSelect = false;
+        function setSourceFlag(source, prop, value) {
+          if (!source) return;
+          var hand = source['handedness'];
+          if (hand === 'left') state['left' + prop] = !!value;
+          else if (hand === 'right') state['right' + prop] = !!value;
+          else { state['unknown' + prop] = !!value; }
+        }
         session['addEventListener']('inputsourceschange', function(ev) {
           log('Session event: inputsourceschange', { added: ev.added ? ev.added.length : 0, removed: ev.removed ? ev.removed.length : 0 });
         });
         session['addEventListener']('visibilitychange', function() {
           log('Session event: visibilitychange', { visibilityState: session['visibilityState'] });
+        });
+        session['addEventListener']('squeezestart', function(ev) {
+          log('Session event: squeezestart', { handedness: ev.inputSource && ev.inputSource.handedness });
+          setSourceFlag(ev.inputSource, 'Squeeze', true);
+        });
+        session['addEventListener']('squeezeend', function(ev) {
+          log('Session event: squeezeend', { handedness: ev.inputSource && ev.inputSource.handedness });
+          setSourceFlag(ev.inputSource, 'Squeeze', false);
+        });
+        session['addEventListener']('selectstart', function(ev) {
+          log('Session event: selectstart', { handedness: ev.inputSource && ev.inputSource.handedness });
+          setSourceFlag(ev.inputSource, 'Select', true);
+        });
+        session['addEventListener']('selectend', function(ev) {
+          log('Session event: selectend', { handedness: ev.inputSource && ev.inputSource.handedness });
+          setSourceFlag(ev.inputSource, 'Select', false);
         });
   
         log('RequestSession: requesting reference space local-floor');
@@ -1259,9 +1286,11 @@ async function createWasm() {
             // any pressed buttons that are not mapped by this integration.
             var debugNow = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
             var debugSources = [left, right];
+            var sawGamepad = false;
             for (var dsi = 0; dsi < debugSources.length; ++dsi) {
               var ds = debugSources[dsi];
               if (!ds || !ds['gamepad']) continue;
+              sawGamepad = true;
               var dgp = ds['gamepad'];
               var sigParts = [ds['handedness'], dgp.mapping || '', dgp.connected ? 1 : 0, dgp.buttons ? dgp.buttons.length : 0, dgp.axes ? dgp.axes.length : 0];
               for (var dbi = 0; dbi < (dgp.buttons ? dgp.buttons.length : 0); ++dbi) {
@@ -1296,21 +1325,30 @@ async function createWasm() {
                 }
               }
             }
+            if (!sawGamepad && (!state.lastNoGamepadLogAt || (debugNow - state.lastNoGamepadLogAt) > 2000)) {
+              state.lastNoGamepadLogAt = debugNow;
+              var srcSummary = [];
+              for (var ssi = 0; ssi < session['inputSources'].length; ++ssi) {
+                var ss = session['inputSources'][ssi];
+                srcSummary.push({ handedness: ss['handedness'], targetRayMode: ss['targetRayMode'], hasGamepad: !!ss['gamepad'], profiles: ss.profiles ? Array.prototype.slice.call(ss.profiles) : [] });
+              }
+              warn('Input debug: no gamepad on left/right sources', { inputSourceCount: session['inputSources'].length, sources: srcSummary, leftSqueezeEvent: !!state.leftSqueeze, rightSqueezeEvent: !!state.rightSqueeze, leftSelectEvent: !!state.leftSelect, rightSelectEvent: !!state.rightSelect });
+            }
   
             var held = 0;
             if (pressed(left, 4)) held |= 1 << 0;
             if (pressed(left, 5)) held |= 1 << 1;
             if (pressed(right, 4)) held |= 1 << 2;
             if (pressed(right, 5)) held |= 1 << 3;
-            if (pressed(left, 0)) held |= 1 << 4;
-            if (pressed(right, 0)) held |= 1 << 5;
+            if (pressed(left, 0) || state.leftSelect) held |= 1 << 4;
+            if (pressed(right, 0) || state.rightSelect) held |= 1 << 5;
   
             var grip = 0;
             // Standard "xr-standard" mapping: button 1 is the squeeze/grip.
             // Some runtimes/emulators may expose squeeze differently; fall back to any
             // non-trigger, non-face, non-thumbstick pressed button that looks like a grip.
-            if (pressed(left, 1)) grip |= 1;
-            if (pressed(right, 1)) grip |= 2;
+            if (pressed(left, 1) || state.leftSqueeze) grip |= 1;
+            if (pressed(right, 1) || state.rightSqueeze) grip |= 2;
             var gripFallbackLeft = -1;
             var gripFallbackRight = -1;
             if (!(grip & 1) && left && left['gamepad'] && left['gamepad'].buttons) {
