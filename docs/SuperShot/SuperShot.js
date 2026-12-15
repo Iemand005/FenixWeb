@@ -76,7 +76,7 @@ var ENVIRONMENT_IS_SHELL = !ENVIRONMENT_IS_WEB && !ENVIRONMENT_IS_NODE && !ENVIR
 
 // --pre-jses are emitted after the Module integration code, so that they can
 // refer to Module (if they choose; they can also define Module)
-// include: C:\Users\Lasse\AppData\Local\Temp\tmp4yk9jecy.js
+// include: C:\Users\Lasse\AppData\Local\Temp\tmppygwp91n.js
 
   if (!Module['expectedDataFileDownloads']) Module['expectedDataFileDownloads'] = 0;
   Module['expectedDataFileDownloads']++;
@@ -210,21 +210,21 @@ Module['FS_createPath']("/resources", "textures", true, true);
 
   })();
 
-// end include: C:\Users\Lasse\AppData\Local\Temp\tmp4yk9jecy.js
-// include: C:\Users\Lasse\AppData\Local\Temp\tmp3pmzhc5f.js
+// end include: C:\Users\Lasse\AppData\Local\Temp\tmppygwp91n.js
+// include: C:\Users\Lasse\AppData\Local\Temp\tmpfp3l10ev.js
 
     // All the pre-js content up to here must remain later on, we need to run
     // it.
     if ((typeof ENVIRONMENT_IS_WASM_WORKER !== 'undefined' && ENVIRONMENT_IS_WASM_WORKER) || (typeof ENVIRONMENT_IS_PTHREAD !== 'undefined' && ENVIRONMENT_IS_PTHREAD) || (typeof ENVIRONMENT_IS_AUDIO_WORKLET !== 'undefined' && ENVIRONMENT_IS_AUDIO_WORKLET)) Module['preRun'] = [];
     var necessaryPreJSTasks = Module['preRun'].slice();
-  // end include: C:\Users\Lasse\AppData\Local\Temp\tmp3pmzhc5f.js
-// include: C:\Users\Lasse\AppData\Local\Temp\tmpqwgyb0ow.js
+  // end include: C:\Users\Lasse\AppData\Local\Temp\tmpfp3l10ev.js
+// include: C:\Users\Lasse\AppData\Local\Temp\tmp0agpof_2.js
 
     if (!Module['preRun']) throw 'Module.preRun should exist because file support used it; did a pre-js delete it?';
     necessaryPreJSTasks.forEach((task) => {
       if (!Module['preRun'].includes(task)) throw 'All preRun tasks that exist before user pre-js code should remain after; did you replace Module or modify Module.preRun?';
     });
-  // end include: C:\Users\Lasse\AppData\Local\Temp\tmpqwgyb0ow.js
+  // end include: C:\Users\Lasse\AppData\Local\Temp\tmp0agpof_2.js
 
 
 var programArgs = [];
@@ -1090,19 +1090,6 @@ async function createWasm() {
         state.layer = layer;
         log('RequestSession: base layer set', { framebufferWidth: layer.framebufferWidth, framebufferHeight: layer.framebufferHeight });
   
-        session['addEventListener']('end', function() {
-          log('Session event: end');
-          state.session = null;
-          state.requesting = false;
-          state.layer = null;
-          state.refSpace = null;
-          state.leftSource = null;
-          state.rightSource = null;
-          if (state.gl) state.gl['bindFramebuffer'](state.gl.FRAMEBUFFER, null);
-          if (typeof m["_FE_WebXR_OnSessionEnd"] === 'function') m["_FE_WebXR_OnSessionEnd"]();
-          if (typeof m["_FE_WebXR_ResumeLoop"] === 'function') m["_FE_WebXR_ResumeLoop"]();
-          notify('fenix-webxr-session-end');
-        });
         state.leftSqueeze = false;
         state.rightSqueeze = false;
         state.leftSelect = false;
@@ -1112,16 +1099,42 @@ async function createWasm() {
           var hand = source['handedness'];
           if (hand === 'left') state['left' + prop] = !!value;
           else if (hand === 'right') state['right' + prop] = !!value;
-          else { state['unknown' + prop] = !!value; }
+          else {
+            // If handedness is unknown, remember so frame loop can still use it.
+            state['unknown' + prop] = !!value;
+            state['unknown' + prop + 'Source'] = source;
+          }
         }
+  
+        session['addEventListener']('end', function() {
+          log('Session event: end');
+          state.session = null;
+          state.requesting = false;
+          state.layer = null;
+          state.refSpace = null;
+          state.leftSource = null;
+          state.rightSource = null;
+          state.leftSqueeze = false;
+          state.rightSqueeze = false;
+          state.leftSelect = false;
+          state.rightSelect = false;
+          state.unknownSqueeze = false;
+          state.unknownSelect = false;
+          if (state.gl) state.gl['bindFramebuffer'](state.gl.FRAMEBUFFER, null);
+          if (typeof m["_FE_WebXR_OnSessionEnd"] === 'function') m["_FE_WebXR_OnSessionEnd"]();
+          if (typeof m["_FE_WebXR_ResumeLoop"] === 'function') m["_FE_WebXR_ResumeLoop"]();
+          notify('fenix-webxr-session-end');
+        });
         session['addEventListener']('inputsourceschange', function(ev) {
           log('Session event: inputsourceschange', { added: ev.added ? ev.added.length : 0, removed: ev.removed ? ev.removed.length : 0 });
         });
         session['addEventListener']('visibilitychange', function() {
           log('Session event: visibilitychange', { visibilityState: session['visibilityState'] });
         });
+        // Fallback for runtimes/emulators that fire XR input events but do not
+        // expose reliable gamepad button state (or use unexpected mappings).
         session['addEventListener']('squeezestart', function(ev) {
-          log('Session event: squeezestart', { handedness: ev.inputSource && ev.inputSource.handedness });
+          log('Session event: squeezestart', { handedness: ev.inputSource && ev.inputSource.handedness, targetRayMode: ev.inputSource && ev.inputSource.targetRayMode });
           setSourceFlag(ev.inputSource, 'Squeeze', true);
         });
         session['addEventListener']('squeezeend', function(ev) {
@@ -1129,7 +1142,7 @@ async function createWasm() {
           setSourceFlag(ev.inputSource, 'Squeeze', false);
         });
         session['addEventListener']('selectstart', function(ev) {
-          log('Session event: selectstart', { handedness: ev.inputSource && ev.inputSource.handedness });
+          log('Session event: selectstart', { handedness: ev.inputSource && ev.inputSource.handedness, targetRayMode: ev.inputSource && ev.inputSource.targetRayMode });
           setSourceFlag(ev.inputSource, 'Select', true);
         });
         session['addEventListener']('selectend', function(ev) {
@@ -1331,9 +1344,23 @@ async function createWasm() {
               var srcSummary = [];
               for (var ssi = 0; ssi < session['inputSources'].length; ++ssi) {
                 var ss = session['inputSources'][ssi];
-                srcSummary.push({ handedness: ss['handedness'], targetRayMode: ss['targetRayMode'], hasGamepad: !!ss['gamepad'], profiles: ss.profiles ? Array.prototype.slice.call(ss.profiles) : [] });
+                srcSummary.push({
+                  handedness: ss['handedness'],
+                  targetRayMode: ss['targetRayMode'],
+                  hasGamepad: !!ss['gamepad'],
+                  profiles: ss.profiles ? Array.prototype.slice.call(ss.profiles) : []
+                });
               }
-              warn('Input debug: no gamepad on left/right sources', { inputSourceCount: session['inputSources'].length, sources: srcSummary, leftSqueezeEvent: !!state.leftSqueeze, rightSqueezeEvent: !!state.rightSqueeze, leftSelectEvent: !!state.leftSelect, rightSelectEvent: !!state.rightSelect });
+              warn('Input debug: no gamepad on left/right sources', {
+                inputSourceCount: session['inputSources'].length,
+                sources: srcSummary,
+                leftFound: !!left,
+                rightFound: !!right,
+                leftSqueezeEvent: !!state.leftSqueeze,
+                rightSqueezeEvent: !!state.rightSqueeze,
+                leftSelectEvent: !!state.leftSelect,
+                rightSelectEvent: !!state.rightSelect
+              });
             }
   
             var held = 0;
@@ -1341,6 +1368,7 @@ async function createWasm() {
             if (pressed(left, 5)) held |= 1 << 1;
             if (pressed(right, 4)) held |= 1 << 2;
             if (pressed(right, 5)) held |= 1 << 3;
+            // Trigger: prefer gamepad button 0, but also accept WebXR select events.
             if (pressed(left, 0) || state.leftSelect) held |= 1 << 4;
             if (pressed(right, 0) || state.rightSelect) held |= 1 << 5;
   
@@ -1348,6 +1376,7 @@ async function createWasm() {
             // Standard "xr-standard" mapping: button 1 is the squeeze/grip.
             // Some runtimes/emulators may expose squeeze differently; fall back to any
             // non-trigger, non-face, non-thumbstick pressed button that looks like a grip.
+            // Also accept WebXR squeeze events as a runtime-agnostic fallback.
             if (pressed(left, 1) || state.leftSqueeze) grip |= 1;
             if (pressed(right, 1) || state.rightSqueeze) grip |= 2;
             var gripFallbackLeft = -1;
@@ -1378,6 +1407,34 @@ async function createWasm() {
             } else if (gripFallbackRight < 0) {
               state.lastGripFallbackRight = -1;
             }
+
+            // Analog grip values (0..1). Prefer xr-standard squeeze button value.
+            // Fall back to a detected non-standard grip button, then to squeeze-event
+            // state (binary) when the runtime does not expose gamepad button values.
+            var leftGripValue = buttonValue(left, 1);
+            var rightGripValue = buttonValue(right, 1);
+            if (gripFallbackLeft >= 0) leftGripValue = Math.max(leftGripValue, buttonValue(left, gripFallbackLeft));
+            if (gripFallbackRight >= 0) rightGripValue = Math.max(rightGripValue, buttonValue(right, gripFallbackRight));
+            if (state.leftSqueeze) leftGripValue = Math.max(leftGripValue, 1);
+            if (state.rightSqueeze) rightGripValue = Math.max(rightGripValue, 1);
+            if ((grip & 1) && leftGripValue <= 0) leftGripValue = 1;
+            if ((grip & 2) && rightGripValue <= 0) rightGripValue = 1;
+            leftGripValue = Math.max(0, Math.min(1, leftGripValue));
+            rightGripValue = Math.max(0, Math.min(1, rightGripValue));
+  
+            // Analog grip values (0..1). Prefer xr-standard squeeze button value.
+            // Fall back to a detected non-standard grip button, then to squeeze-event
+            // state (binary) when the runtime does not expose gamepad button values.
+            var leftGripValue = buttonValue(left, 1);
+            var rightGripValue = buttonValue(right, 1);
+            if (gripFallbackLeft >= 0) leftGripValue = Math.max(leftGripValue, buttonValue(left, gripFallbackLeft));
+            if (gripFallbackRight >= 0) rightGripValue = Math.max(rightGripValue, buttonValue(right, gripFallbackRight));
+            if (state.leftSqueeze) leftGripValue = Math.max(leftGripValue, 1);
+            if (state.rightSqueeze) rightGripValue = Math.max(rightGripValue, 1);
+            if ((grip & 1) && leftGripValue <= 0) leftGripValue = 1;
+            if ((grip & 2) && rightGripValue <= 0) rightGripValue = 1;
+            leftGripValue = Math.max(0, Math.min(1, leftGripValue));
+            rightGripValue = Math.max(0, Math.min(1, rightGripValue));
   
             f[92] = held;
             f[93] = held & ~state.prevButtons;
