@@ -220,8 +220,23 @@
             if (typeof m._FE_WebXR_ResumeLoop === 'function') m._FE_WebXR_ResumeLoop();
             setButtonStatus('VR session ended.');
           });
+          state.leftSqueeze = false;
+          state.rightSqueeze = false;
+          state.leftSelect = false;
+          state.rightSelect = false;
+          function setSourceFlag(source, prop, value) {
+            if (!source) return;
+            var hand = source.handedness;
+            if (hand === 'left') state['left' + prop] = !!value;
+            else if (hand === 'right') state['right' + prop] = !!value;
+            else { state['unknown' + prop] = !!value; }
+          }
           session.addEventListener('inputsourceschange', function (e) { logWebXR('shim: inputsourceschange', { added: e.added && e.added.length, removed: e.removed && e.removed.length }); });
           session.addEventListener('visibilitychange', function () { logWebXR('shim: visibilitychange', session.visibilityState); });
+          session.addEventListener('squeezestart', function (e) { logWebXR('shim: squeezestart', { handedness: e.inputSource && e.inputSource.handedness }); setSourceFlag(e.inputSource, 'Squeeze', true); });
+          session.addEventListener('squeezeend', function (e) { logWebXR('shim: squeezeend', { handedness: e.inputSource && e.inputSource.handedness }); setSourceFlag(e.inputSource, 'Squeeze', false); });
+          session.addEventListener('selectstart', function (e) { logWebXR('shim: selectstart', { handedness: e.inputSource && e.inputSource.handedness }); setSourceFlag(e.inputSource, 'Select', true); });
+          session.addEventListener('selectend', function (e) { logWebXR('shim: selectend', { handedness: e.inputSource && e.inputSource.handedness }); setSourceFlag(e.inputSource, 'Select', false); });
 
           logWebXR('shim: creating XRWebGLLayer');
           var layer = new XRWebGLLayer(session, gl, { alpha: true, depth: true, stencil: false });
@@ -296,9 +311,52 @@
               writePose(80,rightAim); f[87]=rightAim?1:0;
               function axes(source){ var a = source && source.gamepad ? source.gamepad.axes : null; if(!a||a.length<2) return [0,0]; var x=a.length>=4?a[2]:a[0]; var y=a.length>=4?a[3]:a[1]; return [x||0,y||0]; }
               var lm=axes(left), rm=axes(right); f[88]=lm[0]; f[89]=lm[1]; f[90]=rm[0]; f[91]=rm[1];
-              function pressed(source,index){ var b = source && source.gamepad && source.gamepad.buttons ? source.gamepad.buttons[index] : null; return b ? (b.pressed || b.value > 0.5) : false; }
-              var held=0; if(pressed(left,4)) held|=1; if(pressed(left,5)) held|=2; if(pressed(right,4)) held|=4; if(pressed(right,5)) held|=8; if(pressed(left,0)) held|=16; if(pressed(right,0)) held|=32;
-              var grip=0; if(pressed(left,1)) grip|=1; if(pressed(right,1)) grip|=2;
+              function pressed(source,index){ var b = source && source.gamepad && source.gamepad.buttons ? source.gamepad.buttons[index] : null; return b ? (b.pressed || b.touched || b.value > 0.15) : false; }
+              function describeGamepad(source){
+                var gp = source && source.gamepad;
+                if (!gp) return null;
+                var buttons = [];
+                for (var bi=0; bi<(gp.buttons?gp.buttons.length:0); ++bi){ var b=gp.buttons[bi]; buttons.push({i:bi, pressed:!!b.pressed, touched:!!b.touched, value:+(+b.value||0).toFixed(3)}); }
+                var ax=[]; for (var ai=0; ai<(gp.axes?gp.axes.length:0); ++ai) ax.push(+((+gp.axes[ai]||0).toFixed(3)));
+                return { hand: source.handedness, mapping: gp.mapping||'', id: gp.id||'', connected: !!gp.connected, buttons: buttons, axes: ax };
+              }
+              var debugNow = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+              var sawGamepad = false;
+              var debugSources = [left,right];
+              for (var dsi=0; dsi<debugSources.length; ++dsi){
+                var ds = debugSources[dsi];
+                if (!ds || !ds.gamepad) continue;
+                sawGamepad = true;
+                var dgp = ds.gamepad;
+                var sigParts = [ds.handedness, dgp.mapping||'', dgp.connected?1:0, dgp.buttons?dgp.buttons.length:0, dgp.axes?dgp.axes.length:0];
+                for (var dbi=0; dbi<(dgp.buttons?dgp.buttons.length:0); ++dbi){ var db=dgp.buttons[dbi]; sigParts.push(dbi, db.pressed?1:0, db.touched?1:0, Math.round((+db.value||0)*100)); }
+                for (var dai=0; dai<(dgp.axes?dgp.axes.length:0); ++dai) sigParts.push(Math.round((+dgp.axes[dai]||0)*100));
+                var sig = sigParts.join(',');
+                var prevSigKey = ds.handedness === 'left' ? 'leftDebugSig' : 'rightDebugSig';
+                var prevLogKey = ds.handedness === 'left' ? 'leftDebugAt' : 'rightDebugAt';
+                var changed = state[prevSigKey] !== sig;
+                var due = !state[prevLogKey] || (debugNow - state[prevLogKey]) > 2000;
+                if (changed || due){
+                  state[prevSigKey]=sig; state[prevLogKey]=debugNow;
+                  logWebXR('shim: input debug (' + ds.handedness + '):', describeGamepad(ds));
+                  if (changed){
+                    var known = {0:'trigger',1:'squeeze',2:'touchpad/unused',3:'thumbstick',4:'X/A',5:'Y/B'};
+                    for (var ubi=0; ubi<(dgp.buttons?dgp.buttons.length:0); ++ubi){
+                      var ub=dgp.buttons[ubi];
+                      if ((ub.pressed||ub.touched||(+ub.value||0)>0.15) && !known.hasOwnProperty(String(ubi))){
+                        warnWebXR('shim: unmapped button active ('+ds.handedness+'): index='+ubi, {pressed:!!ub.pressed,touched:!!ub.touched,value:+(+ub.value||0)});
+                      }
+                    }
+                  }
+                }
+              }
+              if (!sawGamepad && (!state.lastNoGamepadLogAt || (debugNow - state.lastNoGamepadLogAt) > 2000)) {
+                state.lastNoGamepadLogAt = debugNow;
+                var srcSummary=[]; for (var ssi=0; ssi<session.inputSources.length; ++ssi){ var ss=session.inputSources[ssi]; srcSummary.push({handedness:ss.handedness,targetRayMode:ss.targetRayMode,hasGamepad:!!ss.gamepad,profiles:ss.profiles?Array.prototype.slice.call(ss.profiles):[]}); }
+                warnWebXR('shim: no gamepad on left/right sources', {inputSourceCount: session.inputSources.length, sources: srcSummary, leftSqueezeEvent:!!state.leftSqueeze, rightSqueezeEvent:!!state.rightSqueeze, leftSelectEvent:!!state.leftSelect, rightSelectEvent:!!state.rightSelect});
+              }
+              var held=0; if(pressed(left,4)) held|=1; if(pressed(left,5)) held|=2; if(pressed(right,4)) held|=4; if(pressed(right,5)) held|=8; if(pressed(left,0)||state.leftSelect) held|=16; if(pressed(right,0)||state.rightSelect) held|=32;
+              var grip=0; if(pressed(left,1)||state.leftSqueeze) grip|=1; if(pressed(right,1)||state.rightSqueeze) grip|=2;
               f[92]=held; f[93]=held & ~state.prevButtons; f[94]=grip; f[95]=grip & ~state.prevGrip; state.prevButtons=held; state.prevGrip=grip;
               var vp0 = state.layer.getViewport(views[0]);
               var vp1 = views.length > 1 ? state.layer.getViewport(views[1]) : vp0;

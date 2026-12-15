@@ -476,12 +476,29 @@ mergeInto(LibraryManager.library, {
             state.lastGripFallbackRight = -1;
           }
 
+          // Analog grip values (0..1). Prefer xr-standard squeeze button value.
+          // Fall back to a detected non-standard grip button, then to squeeze-event
+          // state (binary) when the runtime does not expose gamepad button values.
+          var leftGripValue = buttonValue(left, 1);
+          var rightGripValue = buttonValue(right, 1);
+          if (gripFallbackLeft >= 0) leftGripValue = Math.max(leftGripValue, buttonValue(left, gripFallbackLeft));
+          if (gripFallbackRight >= 0) rightGripValue = Math.max(rightGripValue, buttonValue(right, gripFallbackRight));
+          if (state.leftSqueeze) leftGripValue = Math.max(leftGripValue, 1);
+          if (state.rightSqueeze) rightGripValue = Math.max(rightGripValue, 1);
+          if ((grip & 1) && leftGripValue <= 0) leftGripValue = 1;
+          if ((grip & 2) && rightGripValue <= 0) rightGripValue = 1;
+          leftGripValue = Math.max(0, Math.min(1, leftGripValue));
+          rightGripValue = Math.max(0, Math.min(1, rightGripValue));
+
           f[92] = held;
           f[93] = held & ~state.prevButtons;
           f[94] = grip;
           f[95] = grip & ~state.prevGrip;
           state.prevButtons = held;
           state.prevGrip = grip;
+          // Extra analog grip values for engine hand animation.
+          f[104] = leftGripValue;
+          f[105] = rightGripValue;
 
           var vp0 = state.layer['getViewport'](views[0]);
           var vp1 = views.length > 1 ? state.layer['getViewport'](views[1]) : vp0;
@@ -554,3 +571,5 @@ mergeInto(LibraryManager.library, {
     } catch (e) {}
   }
 });
+
+
