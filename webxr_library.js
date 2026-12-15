@@ -159,6 +159,22 @@ mergeInto(LibraryManager.library, {
       state.layer = layer;
       log('RequestSession: base layer set', { framebufferWidth: layer.framebufferWidth, framebufferHeight: layer.framebufferHeight });
 
+      state.leftSqueeze = false;
+      state.rightSqueeze = false;
+      state.leftSelect = false;
+      state.rightSelect = false;
+      function setSourceFlag(source, prop, value) {
+        if (!source) return;
+        var hand = source['handedness'];
+        if (hand === 'left') state['left' + prop] = !!value;
+        else if (hand === 'right') state['right' + prop] = !!value;
+        else {
+          // If handedness is unknown, remember so frame loop can still use it.
+          state['unknown' + prop] = !!value;
+          state['unknown' + prop + 'Source'] = source;
+        }
+      }
+
       session['addEventListener']('end', function() {
         log('Session event: end');
         state.session = null;
@@ -167,6 +183,12 @@ mergeInto(LibraryManager.library, {
         state.refSpace = null;
         state.leftSource = null;
         state.rightSource = null;
+        state.leftSqueeze = false;
+        state.rightSqueeze = false;
+        state.leftSelect = false;
+        state.rightSelect = false;
+        state.unknownSqueeze = false;
+        state.unknownSelect = false;
         if (state.gl) state.gl['bindFramebuffer'](state.gl.FRAMEBUFFER, null);
         if (typeof m["_FE_WebXR_OnSessionEnd"] === 'function') m["_FE_WebXR_OnSessionEnd"]();
         if (typeof m["_FE_WebXR_ResumeLoop"] === 'function') m["_FE_WebXR_ResumeLoop"]();
@@ -177,6 +199,24 @@ mergeInto(LibraryManager.library, {
       });
       session['addEventListener']('visibilitychange', function() {
         log('Session event: visibilitychange', { visibilityState: session['visibilityState'] });
+      });
+      // Fallback for runtimes/emulators that fire XR input events but do not
+      // expose reliable gamepad button state (or use unexpected mappings).
+      session['addEventListener']('squeezestart', function(ev) {
+        log('Session event: squeezestart', { handedness: ev.inputSource && ev.inputSource.handedness, targetRayMode: ev.inputSource && ev.inputSource.targetRayMode });
+        setSourceFlag(ev.inputSource, 'Squeeze', true);
+      });
+      session['addEventListener']('squeezeend', function(ev) {
+        log('Session event: squeezeend', { handedness: ev.inputSource && ev.inputSource.handedness });
+        setSourceFlag(ev.inputSource, 'Squeeze', false);
+      });
+      session['addEventListener']('selectstart', function(ev) {
+        log('Session event: selectstart', { handedness: ev.inputSource && ev.inputSource.handedness, targetRayMode: ev.inputSource && ev.inputSource.targetRayMode });
+        setSourceFlag(ev.inputSource, 'Select', true);
+      });
+      session['addEventListener']('selectend', function(ev) {
+        log('Session event: selectend', { handedness: ev.inputSource && ev.inputSource.handedness });
+        setSourceFlag(ev.inputSource, 'Select', false);
       });
 
       log('RequestSession: requesting reference space local-floor');
@@ -288,8 +328,107 @@ mergeInto(LibraryManager.library, {
           function pressed(source, index) {
             var b = source && source['gamepad'] && source['gamepad'].buttons ? source['gamepad'].buttons[index] : null;
             // WebXR grip/squeeze buttons are often analog (0..1) on Quest and other
-            // runtimes; use a low threshold so partial squeezes register.
-            return b ? (b.pressed || b.value > 0.15) : false;
+            // runtimes; use a low threshold so partial squeezes register. Some
+            // emulators (e.g. Immersive Web Emulator) may only surface `touched`.
+            return b ? (b.pressed || b.touched || b.value > 0.15) : false;
+          }
+
+          function buttonValue(source, index) {
+            var b = source && source['gamepad'] && source['gamepad'].buttons ? source['gamepad'].buttons[index] : null;
+            return b ? (+b.value || 0) : 0;
+          }
+
+          function describeGamepad(source) {
+            var gp = source && source['gamepad'];
+            if (!gp) return null;
+            var buttons = [];
+            for (var bi = 0; bi < (gp.buttons ? gp.buttons.length : 0); ++bi) {
+              var b = gp.buttons[bi];
+              buttons.push({
+                i: bi,
+                pressed: !!b.pressed,
+                touched: !!b.touched,
+                value: +(+b.value || 0).toFixed(3)
+              });
+            }
+            var ax = [];
+            for (var ai = 0; ai < (gp.axes ? gp.axes.length : 0); ++ai)
+              ax.push(+((+gp.axes[ai] || 0).toFixed(3)));
+            return {
+              hand: source['handedness'],
+              mapping: gp.mapping || '',
+              id: gp.id || '',
+              connected: !!gp.connected,
+              buttons: buttons,
+              axes: ax
+            };
+          }
+
+          // Debug: log full controller state periodically and on changes, and report
+          // any pressed buttons that are not mapped by this integration.
+          var debugNow = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+          var debugSources = [left, right];
+          var sawGamepad = false;
+          for (var dsi = 0; dsi < debugSources.length; ++dsi) {
+            var ds = debugSources[dsi];
+            if (!ds || !ds['gamepad']) continue;
+            sawGamepad = true;
+            var dgp = ds['gamepad'];
+            var sigParts = [ds['handedness'], dgp.mapping || '', dgp.connected ? 1 : 0, dgp.buttons ? dgp.buttons.length : 0, dgp.axes ? dgp.axes.length : 0];
+            for (var dbi = 0; dbi < (dgp.buttons ? dgp.buttons.length : 0); ++dbi) {
+              var db = dgp.buttons[dbi];
+              sigParts.push(dbi, db.pressed ? 1 : 0, db.touched ? 1 : 0, Math.round((+db.value || 0) * 100));
+            }
+            for (var dai = 0; dai < (dgp.axes ? dgp.axes.length : 0); ++dai)
+              sigParts.push(Math.round((+dgp.axes[dai] || 0) * 100));
+            var sig = sigParts.join(',');
+            var prevSigKey = ds['handedness'] === 'left' ? 'leftDebugSig' : 'rightDebugSig';
+            var prevLogKey = ds['handedness'] === 'left' ? 'leftDebugAt' : 'rightDebugAt';
+            var changed = state[prevSigKey] !== sig;
+            var due = !state[prevLogKey] || (debugNow - state[prevLogKey]) > 2000;
+            if (changed || due) {
+              state[prevSigKey] = sig;
+              state[prevLogKey] = debugNow;
+              log('Input debug (' + ds['handedness'] + '):', describeGamepad(ds));
+              if (changed) {
+                // Report pressed buttons outside the indices we explicitly consume.
+                // Mapped: 0=trigger, 1=squeeze, 4=X/A, 5=Y/B. Thumbstick press is commonly 3.
+                var known = { 0: 'trigger', 1: 'squeeze', 2: 'touchpad/unused', 3: 'thumbstick', 4: 'X/A', 5: 'Y/B' };
+                for (var ubi = 0; ubi < (dgp.buttons ? dgp.buttons.length : 0); ++ubi) {
+                  var ub = dgp.buttons[ubi];
+                  if ((ub.pressed || ub.touched || (+ub.value || 0) > 0.15) && !known.hasOwnProperty(String(ubi))) {
+                    warn('Unmapped button active (' + ds['handedness'] + '): index=' + ubi, {
+                      pressed: !!ub.pressed,
+                      touched: !!ub.touched,
+                      value: +(+ub.value || 0)
+                    });
+                  }
+                }
+              }
+            }
+          }
+          if (!sawGamepad && (!state.lastNoGamepadLogAt || (debugNow - state.lastNoGamepadLogAt) > 2000)) {
+            state.lastNoGamepadLogAt = debugNow;
+            var srcSummary = [];
+            for (var ssi = 0; ssi < session['inputSources'].length; ++ssi) {
+              var ss = session['inputSources'][ssi];
+              srcSummary.push({
+                handedness: ss['handedness'],
+                targetRayMode: ss['targetRayMode'],
+                hasGamepad: !!ss['gamepad'],
+                profiles: ss.profiles ? Array.prototype.slice.call(ss.profiles) : []
+              });
+            }
+            warn('Input debug: no gamepad on left/right sources', {
+              inputSourceCount: session['inputSources'].length,
+              sources: srcSummary,
+              leftFound: !!left,
+              rightFound: !!right,
+              leftSqueezeEvent: !!state.leftSqueeze,
+              rightSqueezeEvent: !!state.rightSqueeze,
+              leftSelectEvent: !!state.leftSelect,
+              rightSelectEvent: !!state.rightSelect
+            });
           }
 
           var held = 0;
@@ -301,8 +440,39 @@ mergeInto(LibraryManager.library, {
           if (pressed(right, 0)) held |= 1 << 5;
 
           var grip = 0;
+          // Standard "xr-standard" mapping: button 1 is the squeeze/grip.
+          // Some runtimes/emulators may expose squeeze differently; fall back to any
+          // non-trigger, non-face, non-thumbstick pressed button that looks like a grip.
           if (pressed(left, 1)) grip |= 1;
           if (pressed(right, 1)) grip |= 2;
+          var gripFallbackLeft = -1;
+          var gripFallbackRight = -1;
+          if (!(grip & 1) && left && left['gamepad'] && left['gamepad'].buttons) {
+            for (var lbi = 0; lbi < left['gamepad'].buttons.length; ++lbi) {
+              if (lbi === 0 || lbi === 3 || lbi === 4 || lbi === 5) continue; // trigger/thumbstick/face
+              if (lbi === 1) continue;
+              if (pressed(left, lbi)) { grip |= 1; gripFallbackLeft = lbi; break; }
+            }
+          }
+          if (!(grip & 2) && right && right['gamepad'] && right['gamepad'].buttons) {
+            for (var rbi = 0; rbi < right['gamepad'].buttons.length; ++rbi) {
+              if (rbi === 0 || rbi === 3 || rbi === 4 || rbi === 5) continue;
+              if (rbi === 1) continue;
+              if (pressed(right, rbi)) { grip |= 2; gripFallbackRight = rbi; break; }
+            }
+          }
+          if (gripFallbackLeft >= 0 && state.lastGripFallbackLeft !== gripFallbackLeft) {
+            state.lastGripFallbackLeft = gripFallbackLeft;
+            warn('Grip fallback used (left): button index=' + gripFallbackLeft, { value: buttonValue(left, gripFallbackLeft) });
+          } else if (gripFallbackLeft < 0) {
+            state.lastGripFallbackLeft = -1;
+          }
+          if (gripFallbackRight >= 0 && state.lastGripFallbackRight !== gripFallbackRight) {
+            state.lastGripFallbackRight = gripFallbackRight;
+            warn('Grip fallback used (right): button index=' + gripFallbackRight, { value: buttonValue(right, gripFallbackRight) });
+          } else if (gripFallbackRight < 0) {
+            state.lastGripFallbackRight = -1;
+          }
 
           f[92] = held;
           f[93] = held & ~state.prevButtons;
