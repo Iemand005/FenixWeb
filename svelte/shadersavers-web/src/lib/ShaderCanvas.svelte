@@ -60,7 +60,8 @@
     if (!canvas) return
 
     let mounted = true
-    fetch(`${import.meta.env.BASE_URL}FragmentShaderES.glsl`, { cache: 'no-store' })
+    const baseUrl = document.baseURI
+    fetch(new URL('FragmentShaderES.glsl', baseUrl), { cache: 'no-store' })
       .then((response) => {
         if (!response.ok) throw new Error(`Could not load default shader (${response.status}).`)
         return response.text()
@@ -78,7 +79,7 @@
       })
 
     const script = document.createElement('script')
-    script.src = `${import.meta.env.BASE_URL}ShaderSaver.js`
+    script.src = new URL('ShaderSaver.js', baseUrl).href
     script.async = true
 
     const runtime = {
