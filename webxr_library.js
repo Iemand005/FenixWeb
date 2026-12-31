@@ -548,6 +548,7 @@ mergeInto(LibraryManager.library, {
     var state = m["__feWebXR"] || {};
     var source = hand === 0 ? state.leftSource : state.rightSource;
     var gamepad = source && source['gamepad'];
+    var handName = hand === 0 ? 'left' : 'right';
     var actuators = [];
     if (gamepad && gamepad['hapticActuators']) {
       for (var i = 0; i < gamepad['hapticActuators'].length; ++i) {
@@ -555,38 +556,48 @@ mergeInto(LibraryManager.library, {
       }
     }
     if (gamepad && gamepad['vibrationActuator']) actuators.push(gamepad['vibrationActuator']);
+    var amp = Math.max(0, Math.min(1, +amplitude || 0));
+    var dur = Math.max(1, (durationMs | 0));
+    console.log('[FenixWebXR] Haptic pulse entry', { hand: handName, amplitude: amp, durationMs: dur, hasSource: !!source, hasGamepad: !!gamepad, actuatorCount: actuators.length });
     if (!actuators.length) {
       if (!state._feNoHapticLogged) {
         state._feNoHapticLogged = true;
-        console.warn('[FenixWebXR] No haptic actuator on', hand === 0 ? 'left' : 'right', 'source=', !!source, 'gamepad=', !!gamepad);
+        console.warn('[FenixWebXR] No haptic actuator on', handName, 'source=', !!source, 'gamepad=', !!gamepad);
       }
       return;
     }
-    var amp = Math.max(0, Math.min(1, +amplitude || 0));
-    var dur = Math.max(1, (durationMs | 0));
     for (var j = 0; j < actuators.length; ++j) {
       var actuator = actuators[j];
       if (!actuator) continue;
       try {
         if (typeof actuator.playEffect === 'function') {
+          console.log('[FenixWebXR] Haptic playEffect dual-rumble', { hand: handName, amplitude: amp, durationMs: dur });
           var p = actuator.playEffect('dual-rumble', {
             duration: dur,
             startDelay: 0,
             strongMagnitude: amp,
             weakMagnitude: Math.max(0, Math.min(1, amp * 0.5))
           });
-          if (p && typeof p.then === 'function') p.catch(function() {});
+          if (p && typeof p.then === 'function') {
+            p.then(function(result) { console.log('[FenixWebXR] Haptic playEffect result', { hand: handName, result: result }); })
+             .catch(function(e) { console.warn('[FenixWebXR] Haptic playEffect rejected', { hand: handName, error: String(e) }); });
+          }
           return;
         }
         if (typeof actuator.pulse === 'function') {
+          console.log('[FenixWebXR] Haptic pulse() call', { hand: handName, amplitude: amp, durationMs: dur });
           var p2 = actuator.pulse(amp, dur);
-          if (p2 && typeof p2.then === 'function') p2.catch(function() {});
+          if (p2 && typeof p2.then === 'function') {
+            p2.then(function(result) { console.log('[FenixWebXR] Haptic pulse() result', { hand: handName, result: result }); })
+              .catch(function(e) { console.warn('[FenixWebXR] Haptic pulse() rejected', { hand: handName, error: String(e) }); });
+          }
           return;
         }
       } catch (e) {
-        console.warn('[FenixWebXR] Haptic call failed', e);
+        console.warn('[FenixWebXR] Haptic call failed', { hand: handName, error: String(e) });
       }
     }
+    console.warn('[FenixWebXR] No supported haptic method on actuators', { hand: handName, actuatorCount: actuators.length });
   }
 });
 
