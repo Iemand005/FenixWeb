@@ -59,419 +59,195 @@
           return origGetContext(type, attrs);
         };
       })();
+
+      // Legacy-compatible Module object. For MODULARIZE builds, the factory will
+      // receive this as module config; for legacy builds, the script fills it.
       var Module = {
-          print: (...e) => console.log(...e),
-          printErr: (...e) => console.error(...e),
+          print: function () { console.log.apply(console, arguments); },
+          printErr: function () { console.error.apply(console, arguments); },
           canvas: canvasElement,
-          webglContextAttributes: { xrCompatible: true },
-          setStatus: (text) => {
-            if (text) console.log(text);
-          },
-          monitorRunDependencies(e) {}
+          webglContextAttributes: { xrCompatible: true, alpha: true, depth: true, stencil: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false },
+          noInitialRun: false,
+          setStatus: function (text) { if (text) console.log(text); },
+          monitorRunDependencies: function () {}
         };
 
-      function logWebXR() {
-        if (typeof console !== 'undefined' && console.log) console.log.apply(console, ['[FenixWebXR:UI]'].concat([].slice.call(arguments)));
-      }
-      function warnWebXR() {
-        if (typeof console !== 'undefined' && console.warn) console.warn.apply(console, ['[FenixWebXR:UI]'].concat([].slice.call(arguments)));
-      }
+      function logWebXR() { console.log.apply(console, ['[FenixWebXR:UI]'].concat([].slice.call(arguments))); }
+      function warnWebXR() { console.warn.apply(console, ['[FenixWebXR:UI]'].concat([].slice.call(arguments))); }
+      function setButtonStatus(message) { var status = document.getElementById('button-status'); if (status) status.textContent = message || ''; }
 
       function webXRDiagnostics() {
+        var host = window.__fenixWebXRHost;
+        var st = host ? host.state : (Module && Module.__feWebXR);
         return {
           href: location.href,
           origin: location.origin,
-          protocol: location.protocol,
-          isSecureContext: window.isSecureContext,
-          visibilityState: document.visibilityState,
-          hasFocus: document.hasFocus ? document.hasFocus() : undefined,
-          userActivation: navigator.userActivation ? { isActive: navigator.userActivation.isActive, hasBeenActive: navigator.userActivation.hasBeenActive } : undefined,
+          secure: window.isSecureContext,
           hasNavigatorXR: !!navigator.xr,
-          xrType: typeof navigator.xr,
+          hasSession: !!(st && st.session),
+          hasLayer: !!(st && st.layer),
+          framebuffer: st && st.layer ? { w: st.layer.framebufferWidth, h: st.layer.framebufferHeight } : null,
+          runtimeActive: !!(host && host.activeModule),
+          reloading: !!(host && host.reloading),
           hasRequestSessionExport: typeof Module._FE_WebXR_RequestSession === 'function',
-          hasIsSupportedExport: typeof Module._FE_WebXR_IsSupported === 'function',
-          hasSupportResultExport: typeof Module._FE_WebXR_OnSupportResult === 'function',
-          hasSessionStartExport: typeof Module._FE_WebXR_OnSessionStart === 'function',
-          hasOnFrameExport: typeof Module._FE_WebXR_OnFrame === 'function',
-          hasModuleCanvas: !!Module.canvas,
-          hasModuleCtx: !!Module.ctx,
-          hasPreinitializedWebGLContext: !!Module.preinitializedWebGLContext
+          hasOnFrameExport: typeof Module._FE_WebXR_OnFrame === 'function'
         };
       }
-
       function logWebXRDiagnostics(label) {
         var diag = webXRDiagnostics();
         logWebXR(label, diag);
-        if (navigator.xr && typeof navigator.xr.isSessionSupported === 'function') {
+        if (navigator.xr && navigator.xr.isSessionSupported) {
           navigator.xr.isSessionSupported('immersive-vr').then(function (supported) {
             logWebXR(label + ' immersive-vr supported =', supported);
-          }).catch(function (error) {
-            warnWebXR(label + ' immersive-vr support check failed', error);
-          });
-        } else {
-          warnWebXR(label + ' navigator.xr.isSessionSupported unavailable');
+          }).catch(function (error) { warnWebXR(label + ' support check failed', error); });
         }
         return diag;
       }
 
-      function setButtonStatus(message) {
-        var status = document.getElementById('button-status');
-        if (status) status.textContent = message || '';
-      }
+      window.addEventListener('fenix-webxr-session-start', function () { logWebXR('event: fenix-webxr-session-start', logWebXRDiagnostics('session-start')); setButtonStatus('VR session started.'); });
+      window.addEventListener('fenix-webxr-session-end', function () { logWebXR('event: fenix-webxr-session-end', logWebXRDiagnostics('session-end')); setButtonStatus('VR session ended.'); });
+      window.addEventListener('fenix-webxr-error', function (event) { warnWebXR('event: fenix-webxr-error', event.detail); setButtonStatus(event.detail || 'VR session failed.'); });
+      window.addEventListener('load', function () { logWebXRDiagnostics('page load'); });
 
       function toggleImGui() {
-        var toggle = Module._FE_ToggleImGui || Module._ToggleImGui;
-        var isVisible = Module._FE_IsImGuiVisible || Module._IsImGuiVisible;
-        if (typeof toggle !== 'function' || typeof isVisible !== 'function') {
-          setButtonStatus('Debug UI is unavailable in this build or is still loading.');
-          return;
-        }
-        toggle();
-        document.getElementById('toggle-imgui').classList.toggle('active', isVisible() === 1);
-        setButtonStatus('');
-      }
-
-      function startWebXRShim() {
-        var m = Module;
-        var state = m.__feWebXRShim || (m.__feWebXRShim = {});
-        function fail(detail, error) {
-          state.requesting = false;
-          warnWebXR('shim fail:', detail, error || '');
-          if (error && error.name) warnWebXR('shim error name=' + error.name + ' message=' + error.message);
-          setButtonStatus(detail);
-          window.dispatchEvent(new CustomEvent('fenix-webxr-error', { detail: detail }));
-        }
-        logWebXR('shim: start', {
-          hasNavigatorXR: !!(navigator && navigator.xr),
-          isSecureContext: window.isSecureContext,
-          origin: location.origin,
-          visibilityState: document.visibilityState,
-          hasFocus: document.hasFocus ? document.hasFocus() : undefined,
-          userActivation: navigator.userActivation ? { isActive: navigator.userActivation.isActive, hasBeenActive: navigator.userActivation.hasBeenActive } : undefined
-        });
-        if (typeof navigator === 'undefined') { fail('WebXR unavailable: navigator is undefined.'); return; }
-        if (!navigator.xr) { fail('WebXR unavailable: navigator.xr is missing (secure=' + window.isSecureContext + ' origin=' + location.origin + ').'); return; }
-        if (state.session || state.requesting) { fail('WebXR unavailable: a VR session is already active or starting.'); return; }
-
-        var candidates = [];
-        function addCandidate(name, value) {
-          if (!value) return;
-          for (var i = 0; i < candidates.length; ++i) if (candidates[i].value === value) return;
-          candidates.push({ name: name, value: value });
-        }
-        addCandidate('Module.ctx', m.ctx);
-        addCandidate('Module.preinitializedWebGLContext', m.preinitializedWebGLContext);
-        if (typeof GL !== 'undefined' && GL.currentContext && GL.currentContext.GLctx) addCandidate('GL.currentContext.GLctx', GL.currentContext.GLctx);
-        if (typeof GLctx !== 'undefined') { try { addCandidate('GLctx', GLctx); } catch (e) {} }
-        var canvas = m.canvas || document.getElementById('canvas');
-        if (canvas) {
-          addCandidate('canvas.getContext(webgl2)', canvas.getContext('webgl2'));
-          addCandidate('canvas.getContext(webgl)', canvas.getContext('webgl'));
-        }
-        var gl = null;
-        var glSource = null;
-        for (var i = 0; i < candidates.length; ++i) {
-          var c = candidates[i];
-          var hasMake = !!(c.value && typeof c.value['makeXRCompatible'] === 'function');
-          logWebXR('shim: GL candidate', { name: c.name, hasMakeXRCompatible: hasMake, ctor: c.value && c.value.constructor ? c.value.constructor.name : undefined });
-          if (!gl) { gl = c.value; glSource = c.name; }
-          if (hasMake) { gl = c.value; glSource = c.name; break; }
-        }
-        logWebXR('shim: selected GL context', { source: glSource, found: !!gl, hasMakeXRCompatible: !!(gl && gl['makeXRCompatible']) });
-        if (!gl) { fail('WebXR unavailable: no WebGL context found.'); return; }
-        var makeXRCompatible = gl['makeXRCompatible'];
-        if (typeof makeXRCompatible !== 'function') {
-          fail('WebXR unavailable: selected WebGL context does not expose makeXRCompatible().');
-          return;
-        }
-
-        state.requesting = true;
-        var sessionRequest;
-        try {
-          // NOTE: Do not request 'layers' when using XRWebGLLayer + renderState.baseLayer.
-          // baseLayer (XRWebGLLayer) and renderState.layers (XRCompositionLayer) are mutually exclusive.
-          var sessionInit = { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] };
-          logWebXR('shim: calling navigator.xr.requestSession(immersive-vr)', sessionInit);
-          sessionRequest = navigator.xr.requestSession('immersive-vr', sessionInit);
-        } catch (error) {
-          fail('WebXR start failed (' + (error.name || 'Error') + '): ' + (error.message || String(error)), error);
-          return;
-        }
-        Promise.resolve(sessionRequest).then(function (session) {
-          logWebXR('shim: session created', { visibilityState: session.visibilityState, inputSources: session.inputSources ? session.inputSources.length : 0 });
-          state.session = session;
-          state.gl = gl;
-          state.prevButtons = 0;
-          state.prevGrip = 0;
-          logWebXR('shim: calling makeXRCompatible()');
-          return Promise.resolve(makeXRCompatible.call(gl)).then(function () {
-            logWebXR('shim: makeXRCompatible resolved');
-            return session;
-          });
-        }).then(function (session) {
-          session.addEventListener('end', function () {
-            logWebXR('shim: session end event');
-            state.session = null;
-            state.requesting = false;
-            state.layer = null;
-            state.refSpace = null;
-            if (state.gl) try { state.gl.bindFramebuffer(state.gl.FRAMEBUFFER, null); } catch (e) {}
-            if (typeof m._FE_WebXR_OnSessionEnd === 'function') m._FE_WebXR_OnSessionEnd();
-            if (typeof m._FE_WebXR_ResumeLoop === 'function') m._FE_WebXR_ResumeLoop();
-            setButtonStatus('VR session ended.');
-          });
-          state.leftSqueeze = false;
-          state.rightSqueeze = false;
-          state.leftSelect = false;
-          state.rightSelect = false;
-          function setSourceFlag(source, prop, value) {
-            if (!source) return;
-            var hand = source.handedness;
-            if (hand === 'left') state['left' + prop] = !!value;
-            else if (hand === 'right') state['right' + prop] = !!value;
-            else { state['unknown' + prop] = !!value; }
+        if (typeof Module._FE_ToggleImGui === 'function') {
+          Module._FE_ToggleImGui();
+          var btn = document.getElementById('toggle-imgui');
+          if (typeof Module._FE_IsImGuiVisible === 'function' && btn) {
+            btn.classList.toggle('active', !!Module._FE_IsImGuiVisible());
           }
-          session.addEventListener('inputsourceschange', function (e) { logWebXR('shim: inputsourceschange', { added: e.added && e.added.length, removed: e.removed && e.removed.length }); });
-          session.addEventListener('visibilitychange', function () { logWebXR('shim: visibilitychange', session.visibilityState); });
-          session.addEventListener('squeezestart', function (e) { logWebXR('shim: squeezestart', { handedness: e.inputSource && e.inputSource.handedness }); setSourceFlag(e.inputSource, 'Squeeze', true); });
-          session.addEventListener('squeezeend', function (e) { logWebXR('shim: squeezeend', { handedness: e.inputSource && e.inputSource.handedness }); setSourceFlag(e.inputSource, 'Squeeze', false); });
-          session.addEventListener('selectstart', function (e) { logWebXR('shim: selectstart', { handedness: e.inputSource && e.inputSource.handedness }); setSourceFlag(e.inputSource, 'Select', true); });
-          session.addEventListener('selectend', function (e) { logWebXR('shim: selectend', { handedness: e.inputSource && e.inputSource.handedness }); setSourceFlag(e.inputSource, 'Select', false); });
-
-          logWebXR('shim: creating XRWebGLLayer');
-          var layer = new XRWebGLLayer(session, gl, { alpha: true, depth: true, stencil: false });
-          session.updateRenderState({ baseLayer: layer });
-          state.layer = layer;
-          logWebXR('shim: layer ready', { framebufferWidth: layer.framebufferWidth, framebufferHeight: layer.framebufferHeight });
-
-          return session.requestReferenceSpace('local-floor').catch(function (e) {
-            warnWebXR('shim: local-floor failed, falling back to local', e);
-            return session.requestReferenceSpace('local');
-          }).then(function (refSpace) {
-            state.refSpace = refSpace;
-            logWebXR('shim: reference space acquired');
-
-            state.onFrame = function (time, frame) {
-              if (!state.session) return;
-              state.session.requestAnimationFrame(state.onFrame);
-              var pose = frame.getViewerPose(refSpace);
-              if (!pose || !state.layer) {
-                if (!state._poseWarningLogged) {
-                  state._poseWarningLogged = true;
-                  warnWebXR('shim: XR frame has no viewer pose or layer', { hasPose: !!pose, hasLayer: !!state.layer });
-                }
-                return;
-              }
-              var views = pose.views;
-              // 104 floats: legacy packet. +2 floats: left/right analog grip values (0..1).
-              var needed = 106;
-              if (!state.framePtr || state.frameCapacity < needed) {
-                if (state.framePtr && typeof m._free === 'function') m._free(state.framePtr);
-                state.framePtr = typeof m._malloc === 'function' ? m._malloc(needed * 4) : 0;
-                state.frameCapacity = state.framePtr ? needed : 0;
-              }
-              if (!state.framePtr) return;
-              var f = new Float32Array(needed);
-              f[0] = views.length;
-              f[1] = state.layer.framebufferWidth;
-              f[2] = state.layer.framebufferHeight;
-              f[3] = pose.transform.position.x;
-              f[4] = pose.transform.position.y;
-              f[5] = pose.transform.position.z;
-              f[6] = pose.transform.orientation.x;
-              f[7] = pose.transform.orientation.y;
-              f[8] = pose.transform.orientation.z;
-              f[9] = pose.transform.orientation.w;
-              function writeView(base, view) {
-                var t = view.transform, p = view.projectionMatrix;
-                f[base] = t.position.x; f[base+1] = t.position.y; f[base+2] = t.position.z;
-                f[base+3] = t.orientation.x; f[base+4] = t.orientation.y; f[base+5] = t.orientation.z; f[base+6] = t.orientation.w;
-                for (var matrixIndex=0; matrixIndex<16; ++matrixIndex) f[base+7+matrixIndex]=p[matrixIndex];
-              }
-              writeView(10, views[0]);
-              if (views.length > 1) writeView(33, views[1]);
-              var left = null, right = null;
-              for (var si = 0; si < session.inputSources.length; ++si) {
-                var src = session.inputSources[si];
-                if (src.handedness === 'left') left = src;
-                if (src.handedness === 'right') right = src;
-              }
-              state.leftSource = left; state.rightSource = right;
-              function writePose(base, xrPose) {
-                if (!xrPose) return;
-                f[base]=xrPose.transform.position.x; f[base+1]=xrPose.transform.position.y; f[base+2]=xrPose.transform.position.z;
-                f[base+3]=xrPose.transform.orientation.x; f[base+4]=xrPose.transform.orientation.y; f[base+5]=xrPose.transform.orientation.z; f[base+6]=xrPose.transform.orientation.w;
-              }
-              var leftGrip = left && left.gripSpace ? frame.getPose(left.gripSpace, refSpace) : null;
-              var leftAim = left ? frame.getPose(left.targetRaySpace, refSpace) : null;
-              var rightGrip = right && right.gripSpace ? frame.getPose(right.gripSpace, refSpace) : null;
-              var rightAim = right ? frame.getPose(right.targetRaySpace, refSpace) : null;
-              writePose(56,leftGrip); f[63]=leftGrip?1:0;
-              writePose(64,leftAim); f[71]=leftAim?1:0;
-              writePose(72,rightGrip); f[79]=rightGrip?1:0;
-              writePose(80,rightAim); f[87]=rightAim?1:0;
-              function axes(source){ var a = source && source.gamepad ? source.gamepad.axes : null; if(!a||a.length<2) return [0,0]; var x=a.length>=4?a[2]:a[0]; var y=a.length>=4?a[3]:a[1]; return [x||0,y||0]; }
-              var lm=axes(left), rm=axes(right); f[88]=lm[0]; f[89]=lm[1]; f[90]=rm[0]; f[91]=rm[1];
-              function pressed(source,index){ var b = source && source.gamepad && source.gamepad.buttons ? source.gamepad.buttons[index] : null; return b ? (b.pressed || b.touched || b.value > 0.15) : false; }
-              function describeGamepad(source){
-                var gp = source && source.gamepad;
-                if (!gp) return null;
-                var buttons = [];
-                for (var bi=0; bi<(gp.buttons?gp.buttons.length:0); ++bi){ var b=gp.buttons[bi]; buttons.push({i:bi, pressed:!!b.pressed, touched:!!b.touched, value:+(+b.value||0).toFixed(3)}); }
-                var ax=[]; for (var ai=0; ai<(gp.axes?gp.axes.length:0); ++ai) ax.push(+((+gp.axes[ai]||0).toFixed(3)));
-                return { hand: source.handedness, mapping: gp.mapping||'', id: gp.id||'', connected: !!gp.connected, buttons: buttons, axes: ax };
-              }
-              var debugNow = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-              var sawGamepad = false;
-              var debugSources = [left,right];
-              for (var dsi=0; dsi<debugSources.length; ++dsi){
-                var ds = debugSources[dsi];
-                if (!ds || !ds.gamepad) continue;
-                sawGamepad = true;
-                var dgp = ds.gamepad;
-                var sigParts = [ds.handedness, dgp.mapping||'', dgp.connected?1:0, dgp.buttons?dgp.buttons.length:0, dgp.axes?dgp.axes.length:0];
-                for (var dbi=0; dbi<(dgp.buttons?dgp.buttons.length:0); ++dbi){ var db=dgp.buttons[dbi]; sigParts.push(dbi, db.pressed?1:0, db.touched?1:0, Math.round((+db.value||0)*100)); }
-                for (var dai=0; dai<(dgp.axes?dgp.axes.length:0); ++dai) sigParts.push(Math.round((+dgp.axes[dai]||0)*100));
-                var sig = sigParts.join(',');
-                var prevSigKey = ds.handedness === 'left' ? 'leftDebugSig' : 'rightDebugSig';
-                var prevLogKey = ds.handedness === 'left' ? 'leftDebugAt' : 'rightDebugAt';
-                var changed = state[prevSigKey] !== sig;
-                var due = !state[prevLogKey] || (debugNow - state[prevLogKey]) > 2000;
-                if (changed || due){
-                  state[prevSigKey]=sig; state[prevLogKey]=debugNow;
-                  logWebXR('shim: input debug (' + ds.handedness + '):', describeGamepad(ds));
-                  if (changed){
-                    var known = {0:'trigger',1:'squeeze',2:'touchpad/unused',3:'thumbstick',4:'X/A',5:'Y/B'};
-                    for (var ubi=0; ubi<(dgp.buttons?dgp.buttons.length:0); ++ubi){
-                      var ub=dgp.buttons[ubi];
-                      if ((ub.pressed||ub.touched||(+ub.value||0)>0.15) && !known.hasOwnProperty(String(ubi))){
-                        warnWebXR('shim: unmapped button active ('+ds.handedness+'): index='+ubi, {pressed:!!ub.pressed,touched:!!ub.touched,value:+(+ub.value||0)});
-                      }
-                    }
-                  }
-                }
-              }
-              if (!sawGamepad && (!state.lastNoGamepadLogAt || (debugNow - state.lastNoGamepadLogAt) > 2000)) {
-                state.lastNoGamepadLogAt = debugNow;
-                var srcSummary=[]; for (var ssi=0; ssi<session.inputSources.length; ++ssi){ var ss=session.inputSources[ssi]; srcSummary.push({handedness:ss.handedness,targetRayMode:ss.targetRayMode,hasGamepad:!!ss.gamepad,profiles:ss.profiles?Array.prototype.slice.call(ss.profiles):[]}); }
-                warnWebXR('shim: no gamepad on left/right sources', {inputSourceCount: session.inputSources.length, sources: srcSummary, leftSqueezeEvent:!!state.leftSqueeze, rightSqueezeEvent:!!state.rightSqueeze, leftSelectEvent:!!state.leftSelect, rightSelectEvent:!!state.rightSelect});
-              }
-              var held=0; if(pressed(left,4)) held|=1; if(pressed(left,5)) held|=2; if(pressed(right,4)) held|=4; if(pressed(right,5)) held|=8; if(pressed(left,0)||state.leftSelect) held|=16; if(pressed(right,0)||state.rightSelect) held|=32;
-              var grip=0; if(pressed(left,1)||state.leftSqueeze) grip|=1; if(pressed(right,1)||state.rightSqueeze) grip|=2;
-              // Analog grip values (0..1) for hand animation. Prefer xr-standard squeeze axis.
-              function axisValue(source,index){ var b = source && source.gamepad && source.gamepad.buttons ? source.gamepad.buttons[index] : null; return b ? (+b.value||0) : 0; }
-              var leftGripValue = axisValue(left,1);
-              var rightGripValue = axisValue(right,1);
-              // IWER exposes analog squeeze as gamepad.buttons[1].value (0..1).
-              // Use squeeze events only as a binary fallback when no analog value exists.
-              if (leftGripValue <= 0 && (state.leftSqueeze || (grip & 1))) leftGripValue = 1;
-              if (rightGripValue <= 0 && (state.rightSqueeze || (grip & 2))) rightGripValue = 1;
-              leftGripValue = Math.max(0, Math.min(1, leftGripValue));
-              rightGripValue = Math.max(0, Math.min(1, rightGripValue));
-              f[92]=held; f[93]=held & ~state.prevButtons; f[94]=grip; f[95]=grip & ~state.prevGrip; state.prevButtons=held; state.prevGrip=grip;
-              f[104]=leftGripValue; f[105]=rightGripValue;
-              var vp0 = state.layer.getViewport(views[0]);
-              var vp1 = views.length > 1 ? state.layer.getViewport(views[1]) : vp0;
-              f[96]=vp0.x; f[97]=vp0.y; f[98]=vp0.width; f[99]=vp0.height;
-              f[100]=vp1.x; f[101]=vp1.y; f[102]=vp1.width; f[103]=vp1.height;
-              if (!state._framePacketLogged) {
-                state._framePacketLogged = true;
-                logWebXR('shim: first XR frame packet', {
-                  views: views.length,
-                  count: needed,
-                  leftProjection: Array.prototype.slice.call(f, 17, 33),
-                  rightProjection: Array.prototype.slice.call(f, 40, 56),
-                  leftViewport: [vp0.x, vp0.y, vp0.width, vp0.height],
-                  rightViewport: [vp1.x, vp1.y, vp1.width, vp1.height]
-                });
-              }
-              var heap = m.HEAPF32;
-              if (!heap) { if (!state._heapWarned) { state._heapWarned = true; warnWebXR('shim: HEAPF32 missing'); } return; }
-              heap.set(f, state.framePtr >> 2);
-              gl.bindFramebuffer(gl.FRAMEBUFFER, state.layer.framebuffer);
-              if (typeof m._FE_WebXR_OnFrame === 'function') {
-                m._FE_WebXR_OnFrame(state.framePtr, needed);
-                if (!state._frameCallbackLogged) {
-                  state._frameCallbackLogged = true;
-                  logWebXR('shim: first engine frame callback returned', {
-                    viewport: Array.prototype.slice.call(gl.getParameter(gl.VIEWPORT)),
-                    glError: gl.getError()
-                  });
-                }
-              } else if (!state._missingFrameCallbackLogged) {
-                state._missingFrameCallbackLogged = true;
-                warnWebXR('shim: FE_WebXR_OnFrame export unavailable');
-              }
-            };
-
-            if (typeof m._FE_WebXR_PauseLoop === 'function') m._FE_WebXR_PauseLoop();
-            if (typeof m._FE_WebXR_OnSessionStart === 'function') m._FE_WebXR_OnSessionStart(state.layer.framebufferWidth, state.layer.framebufferHeight);
-            state.requesting = false;
-            setButtonStatus('VR session started.');
-            logWebXR('shim: session started, requesting first XR frame');
-            session.requestAnimationFrame(state.onFrame);
-          });
-        }).catch(function (error) {
-          state.requesting = false;
-          state.session = null;
-          var msg = (error && error.message) ? error.message : String(error);
-          var name = (error && error.name) ? error.name : 'Error';
-          warnWebXR('shim: WebXR session failed', { name: name, message: msg, error: error });
-          fail('WebXR start failed (' + name + '): ' + msg, error);
-        });
+        }
       }
 
       function startVR() {
         var diag = logWebXRDiagnostics('startVR click');
         if (!navigator.xr) {
-          warnWebXR('startVR: navigator.xr missing despite page diagnostics', diag);
+          warnWebXR('startVR: navigator.xr missing', diag);
           setButtonStatus('WebXR unavailable: navigator.xr missing (secure=' + window.isSecureContext + ' origin=' + location.origin + ').');
           return;
         }
         setButtonStatus('Requesting VR session...');
         try {
-          startWebXRShim();
+          // Prefer module export (compiled-in WebXR.js will delegate to host).
+          if (typeof Module._FE_WebXR_RequestSession === 'function') {
+            Module._FE_WebXR_RequestSession();
+            return;
+          }
+          // Host fallback (if host script is present/loaded differently).
+          if (window.FenixHost && typeof window.FenixHost.requestSession === 'function') {
+            window.FenixHost.requestSession().catch(function (e) {
+              warnWebXR('host requestSession failed', e);
+              setButtonStatus((e && e.message) ? e.message : 'VR request failed.');
+            });
+            return;
+          }
+          setButtonStatus('WebXR request export unavailable. Is the build loaded?');
         } catch (error) {
           console.error('[FenixWebXR:UI] VR request threw:', error);
           setButtonStatus((error && error.name ? error.name + ': ' : '') + ((error && error.message) ? error.message : 'VR request failed.'));
         }
       }
 
-      async function startInlineStereo() {
-        var diag = logWebXRDiagnostics('startInlineStereo click');
-        if (!navigator.xr) {
-          warnWebXR('startInlineStereo: navigator.xr missing', diag);
-          setButtonStatus('WebXR unavailable: navigator.xr missing.');
-          return;
-        }
-        if (!navigator.xr.requestSession) {
-          warnWebXR('startInlineStereo: requestSession missing', diag);
-          setButtonStatus('WebXR unavailable: requestSession missing.');
-          return;
-        }
-        var sessionInit = { optionalFeatures: ['inline-stereo'] };
-        logWebXR('startInlineStereo: calling navigator.xr.requestSession(inline)', sessionInit);
-        setButtonStatus('Requesting inline-stereo session...');
-        try {
-          var session = await navigator.xr.requestSession('inline', sessionInit);
-          logWebXR('startInlineStereo: session created', {
-            visibilityState: session.visibilityState,
-            renderState: session.renderState ? { baseLayer: !!session.renderState.baseLayer } : undefined
-          });
-          setButtonStatus('Inline-stereo session started.');
-          window.dispatchEvent(new CustomEvent('fenix-webxr-inline-stereo-start', { detail: session }));
-        } catch (error) {
-          warnWebXR('startInlineStereo: session failed', { name: error && error.name, message: error && error.message });
-          setButtonStatus((error && error.message) ? error.message : 'Inline-stereo session failed.');
-        }
-      }
+      function startInlineStereo() { /* placeholder for inline-stereo experiment */ setButtonStatus('Inline stereo not wired.'); }
 
-      window.addEventListener('load', function () { logWebXRDiagnostics('page load'); });
-      window.addEventListener('fenix-webxr-session-start', function () { logWebXR('event: fenix-webxr-session-start'); setButtonStatus('VR session started.'); });
-      window.addEventListener('fenix-webxr-session-end', function () { logWebXR('event: fenix-webxr-session-end'); setButtonStatus('VR session ended.'); });
-      window.addEventListener('fenix-webxr-inline-stereo-start', function (event) { logWebXR('event: fenix-webxr-inline-stereo-start', event.detail ? event.detail.visibilityState : undefined); setButtonStatus('Inline-stereo session started.'); });
-      window.addEventListener('fenix-webxr-error', function (event) { warnWebXR('event: fenix-webxr-error', event.detail); setButtonStatus(event.detail || 'VR session failed.'); });
+      // Public host API wrappers (available for console / UI).
+      window.reloadGame = window.reloadGame || function (cfg) {
+        var host = window.__fenixWebXRHost;
+        if (host && typeof host.reloadGame === 'function') return host.reloadGame(cfg || { js: 'SuperShot.js', exportName: 'createSuperShotModule' });
+        return Promise.reject(new Error('reloadGame unavailable: WebXR host not loaded (rebuild with WebXR hot-reload glue)'));
+      };
+      window.restartGame = window.restartGame || function () {
+        var host = window.__fenixWebXRHost;
+        if (host && typeof host.restartGame === 'function') return host.restartGame();
+        return Promise.reject(new Error('restartGame unavailable'));
+      };
+      window.stopGame = window.stopGame || function () {
+        var host = window.__fenixWebXRHost;
+        if (host && typeof host.stopGame === 'function') return host.stopGame();
+        return Promise.reject(new Error('stopGame unavailable'));
+      };
+      window.getGameRuntime = window.getGameRuntime || function () {
+        var host = window.__fenixWebXRHost;
+        return host ? host.getGameRuntime() : null;
+      };
+      window.isGameReloading = window.isGameReloading || function () {
+        var host = window.__fenixWebXRHost;
+        return host ? host.isGameReloading() : false;
+      };
+
+      // Boot.
+      // - Legacy build: script runs immediately and creates global Module.
+      // - Modular hot-reload build (recommended): script defines a factory
+      //   (createSuperShotModule). We instantiate it with our Module config.
+      (function boot() {
+        var scriptUrl = 'SuperShot.js';
+        var exportName = 'createSuperShotModule';
+        logWebXR('boot', { scriptUrl: scriptUrl, exportName: exportName });
+
+        function registerLegacy(moduleObj) {
+          var host = window.__fenixWebXRHost;
+          if (host) {
+            host.activeModule = moduleObj || window.Module;
+            host.gameScriptUrl = scriptUrl;
+            host.state = host.state || (window.Module && window.Module.__feWebXR) || host.state;
+            if (window.Module) {
+              window.Module.__feWebXR = host.state;
+              window.Module.__feWebXRShim = host.state;
+            }
+            logWebXR('legacy runtime registered with host', host.getIdentity ? host.getIdentity() : {});
+          }
+        }
+
+        var s = document.createElement('script');
+        s.src = scriptUrl;
+        s.async = true;
+        s.onload = function () {
+          var factory = window[exportName];
+          if (typeof factory !== 'function' && typeof window.createFenixModule === 'function') factory = window.createFenixModule;
+          if (typeof factory === 'function') {
+            // Modular build: instantiate explicitly.
+            logWebXR('modular factory detected; instantiating runtime', { exportName: exportName });
+            Module.noInitialRun = true; // host/page controls main()
+            Promise.resolve(factory(Module)).then(function (instance) {
+              var mod = instance || Module;
+              window.Module = mod;
+              var host = window.__fenixWebXRHost;
+              if (host) {
+                host.activeModule = mod;
+                host.gameScriptUrl = scriptUrl;
+                host.state = host.state || mod.__feWebXR || host.state;
+                mod.__feWebXR = host.state;
+                mod.__feWebXRShim = host.state;
+              }
+              if (typeof mod.callMain === 'function') mod.callMain([]);
+              else if (typeof mod._main === 'function') mod._main();
+              logWebXR('modular runtime started', host && host.getIdentity ? host.getIdentity() : {});
+            }).catch(function (e) {
+              console.error('[FenixWebXR:UI] modular boot failed', e);
+              setButtonStatus('Boot failed: ' + (e && e.message ? e.message : e));
+            });
+            return;
+          }
+
+          // Legacy build: script already executed.
+          logWebXR('no modular factory detected; legacy SuperShot.js booted itself');
+          // The global Module may be replaced asynchronously; wait briefly for exports.
+          var tries = 0;
+          (function waitForLegacy() {
+            tries++;
+            var m = window.Module;
+            if (m && typeof m === 'object' && (typeof m._main === 'function' || typeof m._FE_WebXR_OnFrame === 'function' || m.calledRun)) {
+              registerLegacy(m);
+              return;
+            }
+            if (tries < 200) return setTimeout(waitForLegacy, 50);
+            registerLegacy(window.Module);
+          })();
+        };
+        s.onerror = function () { setButtonStatus('Failed to load SuperShot.js'); };
+        document.body.appendChild(s);
+      })();
     </script>
-    <script async src="SuperShot.js"></script>
+
   </body>
 </html>

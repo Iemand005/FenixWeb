@@ -182,6 +182,19 @@
         }
       }
 
+      // Hot-reload API wrappers (console/UI). Requires a modularized build.
+      window.reloadGame = window.reloadGame || function (cfg) {
+        var host = window.__fenixWebXRHost;
+        var config = cfg || { js: 'FenixWeb.js', exportName: 'createFenixWebModule' };
+        if (typeof config === 'string') config = { js: config, exportName: 'createFenixWebModule' };
+        if (host && typeof host.reloadGame === 'function') return host.reloadGame(config);
+        return Promise.reject(new Error('reloadGame unavailable: rebuild with WebXR hot-reload glue (MODULARIZE=1).'));
+      };
+      window.restartGame = window.restartGame || function () { return (window.__fenixWebXRHost && window.__fenixWebXRHost.restartGame) ? window.__fenixWebXRHost.restartGame() : Promise.reject(new Error('restartGame unavailable')); };
+      window.stopGame = window.stopGame || function () { return (window.__fenixWebXRHost && window.__fenixWebXRHost.stopGame) ? window.__fenixWebXRHost.stopGame() : Promise.reject(new Error('stopGame unavailable')); };
+      window.getGameRuntime = window.getGameRuntime || function () { return window.__fenixWebXRHost ? window.__fenixWebXRHost.getGameRuntime() : null; };
+      window.isGameReloading = window.isGameReloading || function () { return window.__fenixWebXRHost ? window.__fenixWebXRHost.isGameReloading() : false; };
+
       async function startInlineStereo() {
         var diag = logWebXRDiagnostics('startInlineStereo click');
         if (!navigator.xr) {
