@@ -1,5 +1,5 @@
 mergeInto(LibraryManager.library, {
-  FE_WebXR_Js_CheckSupport: function() {
+  FE_WebXR_Js_CheckSupport: function () {
     var m = typeof Module !== 'undefined' ? Module : this;
     function log() { if (typeof console !== 'undefined' && console.log) console.log.apply(console, ['[FenixWebXR]'].concat([].slice.call(arguments))); }
     function warn() { if (typeof console !== 'undefined' && console.warn) console.warn.apply(console, ['[FenixWebXR]'].concat([].slice.call(arguments))); }
@@ -16,16 +16,16 @@ mergeInto(LibraryManager.library, {
       if (typeof m["_FE_WebXR_OnSupportResult"] === 'function') m["_FE_WebXR_OnSupportResult"](0);
       return;
     }
-    navigator['xr']['isSessionSupported']('immersive-vr').then(function(supported) {
+    navigator['xr']['isSessionSupported']('immersive-vr').then(function (supported) {
       log('CheckSupport: immersive-vr supported =', supported);
       if (typeof m["_FE_WebXR_OnSupportResult"] === 'function') m["_FE_WebXR_OnSupportResult"](supported ? 1 : 0);
-    }).catch(function(err) {
+    }).catch(function (err) {
       warn('CheckSupport: isSessionSupported failed', err);
       if (typeof m["_FE_WebXR_OnSupportResult"] === 'function') m["_FE_WebXR_OnSupportResult"](0);
     });
   },
 
-  FE_WebXR_Js_RequestSession: function() {
+  FE_WebXR_Js_RequestSession: function () {
     var m = typeof Module !== 'undefined' ? Module : this;
     function notify(name, detail) {
       if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
@@ -56,7 +56,7 @@ mergeInto(LibraryManager.library, {
       visibilityState: typeof document !== 'undefined' ? document.visibilityState : undefined,
       hasFocus: typeof document !== 'undefined' && document.hasFocus ? document.hasFocus() : undefined,
       hasModule: typeof Module !== 'undefined',
-      moduleKeys: m ? Object.keys(m).filter(function(k){ return /webgl|canvas|ctx|xr|GL/i.test(k); }).slice(0, 30) : []
+      moduleKeys: m ? Object.keys(m).filter(function (k) { return /webgl|canvas|ctx|xr|GL/i.test(k); }).slice(0, 30) : []
     });
 
     if (typeof navigator === 'undefined') {
@@ -134,7 +134,7 @@ mergeInto(LibraryManager.library, {
     // baseLayer (XRWebGLLayer) and renderState.layers (XRCompositionLayer) are mutually exclusive.
     var sessionInit = { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] };
     log('RequestSession: calling xr.requestSession(immersive-vr)', sessionInit);
-    xr['requestSession']('immersive-vr', sessionInit).then(function(session) {
+    xr['requestSession']('immersive-vr', sessionInit).then(function (session) {
       log('RequestSession: session created', {
         hasSession: !!session,
         visibilityState: session ? session['visibilityState'] : undefined,
@@ -142,14 +142,14 @@ mergeInto(LibraryManager.library, {
       });
       state.session = session;
       log('RequestSession: calling gl.makeXRCompatible()');
-      return Promise.resolve(makeXRCompatible.call(gl)).then(function() {
+      return Promise.resolve(makeXRCompatible.call(gl)).then(function () {
         log('RequestSession: makeXRCompatible resolved');
         return { session: session, gl: gl };
-      }, function(makeXRError) {
+      }, function (makeXRError) {
         warn('RequestSession: makeXRCompatible failed', makeXRError);
         throw makeXRError;
       });
-    }).then(function(result) {
+    }).then(function (result) {
       var session = result.session;
       var gl = result.gl;
       state.gl = gl;
@@ -175,7 +175,7 @@ mergeInto(LibraryManager.library, {
         }
       }
 
-      session['addEventListener']('end', function() {
+      session['addEventListener']('end', function () {
         log('Session event: end');
         state.session = null;
         state.requesting = false;
@@ -194,39 +194,39 @@ mergeInto(LibraryManager.library, {
         if (typeof m["_FE_WebXR_ResumeLoop"] === 'function') m["_FE_WebXR_ResumeLoop"]();
         notify('fenix-webxr-session-end');
       });
-      session['addEventListener']('inputsourceschange', function(ev) {
+      session['addEventListener']('inputsourceschange', function (ev) {
         log('Session event: inputsourceschange', { added: ev.added ? ev.added.length : 0, removed: ev.removed ? ev.removed.length : 0 });
       });
-      session['addEventListener']('visibilitychange', function() {
+      session['addEventListener']('visibilitychange', function () {
         log('Session event: visibilitychange', { visibilityState: session['visibilityState'] });
       });
       // Fallback for runtimes/emulators that fire XR input events but do not
       // expose reliable gamepad button state (or use unexpected mappings).
-      session['addEventListener']('squeezestart', function(ev) {
+      session['addEventListener']('squeezestart', function (ev) {
         log('Session event: squeezestart', { handedness: ev.inputSource && ev.inputSource.handedness, targetRayMode: ev.inputSource && ev.inputSource.targetRayMode });
         setSourceFlag(ev.inputSource, 'Squeeze', true);
       });
-      session['addEventListener']('squeezeend', function(ev) {
+      session['addEventListener']('squeezeend', function (ev) {
         log('Session event: squeezeend', { handedness: ev.inputSource && ev.inputSource.handedness });
         setSourceFlag(ev.inputSource, 'Squeeze', false);
       });
-      session['addEventListener']('selectstart', function(ev) {
+      session['addEventListener']('selectstart', function (ev) {
         log('Session event: selectstart', { handedness: ev.inputSource && ev.inputSource.handedness, targetRayMode: ev.inputSource && ev.inputSource.targetRayMode });
         setSourceFlag(ev.inputSource, 'Select', true);
       });
-      session['addEventListener']('selectend', function(ev) {
+      session['addEventListener']('selectend', function (ev) {
         log('Session event: selectend', { handedness: ev.inputSource && ev.inputSource.handedness });
         setSourceFlag(ev.inputSource, 'Select', false);
       });
 
       log('RequestSession: requesting reference space local-floor');
-      return session['requestReferenceSpace']('local-floor').catch(function(refErr) {
+      return session['requestReferenceSpace']('local-floor').catch(function (refErr) {
         warn('RequestSession: local-floor failed, falling back to local', refErr);
         return session['requestReferenceSpace']('local');
-      }).then(function(refSpace) {
+      }).then(function (refSpace) {
         state.refSpace = refSpace;
         log('RequestSession: reference space acquired');
-        state.onFrame = function(time, frame) {
+        state.onFrame = function (time, frame) {
           if (!state.session) return;
           state.session['requestAnimationFrame'](state.onFrame);
 
@@ -528,7 +528,7 @@ mergeInto(LibraryManager.library, {
         });
         session['requestAnimationFrame'](state.onFrame);
       });
-    }).catch(function(error) {
+    }).catch(function (error) {
       state.requesting = false;
       state.session = null;
       err('WebXR session failed:', error);
@@ -537,67 +537,37 @@ mergeInto(LibraryManager.library, {
     });
   },
 
-  FE_WebXR_Js_ExitSession: function() {
+  FE_WebXR_Js_ExitSession: function () {
     var m = typeof Module !== 'undefined' ? Module : this;
     var state = m["__feWebXR"] || {};
     if (state.session) state.session['end']();
   },
 
-  FE_WebXR_Js_SetHaptic: function(hand, amplitude, durationMs) {
+  FE_WebXR_Js_SetHaptic: function (hand, amplitude, durationMs) {
     var m = typeof Module !== 'undefined' ? Module : this;
     var state = m["__feWebXR"] || {};
     var source = hand === 0 ? state.leftSource : state.rightSource;
     var gamepad = source && source['gamepad'];
     var handName = hand === 0 ? 'left' : 'right';
-    var actuators = [];
-    if (gamepad && gamepad['hapticActuators']) {
-      for (var i = 0; i < gamepad['hapticActuators'].length; ++i) {
-        if (gamepad['hapticActuators'][i]) actuators.push(gamepad['hapticActuators'][i]);
-      }
-    }
-    if (gamepad && gamepad['vibrationActuator']) actuators.push(gamepad['vibrationActuator']);
-    var amp = Math.max(0, Math.min(1, +amplitude || 0));
-    var dur = Math.max(1, (durationMs | 0));
-    console.log('[FenixWebXR] Haptic pulse entry', { hand: handName, amplitude: amp, durationMs: dur, hasSource: !!source, hasGamepad: !!gamepad, actuatorCount: actuators.length });
-    if (!actuators.length) {
-      if (!state._feNoHapticLogged) {
-        state._feNoHapticLogged = true;
-        console.warn('[FenixWebXR] No haptic actuator on', handName, 'source=', !!source, 'gamepad=', !!gamepad);
-      }
+    var actuator = gamepad && gamepad['hapticActuators'] && gamepad['hapticActuators'][0];
+
+    if (!actuator || typeof actuator['pulse'] !== 'function') {
+      console.warn('[FenixWebXR] No pulse() actuator', { hand: handName, hasSource: !!source, hasGamepad: !!gamepad });
       return;
     }
-    for (var j = 0; j < actuators.length; ++j) {
-      var actuator = actuators[j];
-      if (!actuator) continue;
-      try {
-        if (typeof actuator.playEffect === 'function') {
-          console.log('[FenixWebXR] Haptic playEffect dual-rumble', { hand: handName, amplitude: amp, durationMs: dur });
-          var p = actuator.playEffect('dual-rumble', {
-            duration: dur,
-            startDelay: 0,
-            strongMagnitude: amp,
-            weakMagnitude: Math.max(0, Math.min(1, amp * 0.5))
-          });
-          if (p && typeof p.then === 'function') {
-            p.then(function(result) { console.log('[FenixWebXR] Haptic playEffect result', { hand: handName, result: result }); })
-             .catch(function(e) { console.warn('[FenixWebXR] Haptic playEffect rejected', { hand: handName, error: String(e) }); });
-          }
-          return;
-        }
-        if (typeof actuator.pulse === 'function') {
-          console.log('[FenixWebXR] Haptic pulse() call', { hand: handName, amplitude: amp, durationMs: dur });
-          var p2 = actuator.pulse(amp, dur);
-          if (p2 && typeof p2.then === 'function') {
-            p2.then(function(result) { console.log('[FenixWebXR] Haptic pulse() result', { hand: handName, result: result }); })
-              .catch(function(e) { console.warn('[FenixWebXR] Haptic pulse() rejected', { hand: handName, error: String(e) }); });
-          }
-          return;
-        }
-      } catch (e) {
-        console.warn('[FenixWebXR] Haptic call failed', { hand: handName, error: String(e) });
-      }
+
+    var amp = Math.max(0, Math.min(1, +amplitude || 0));
+    var dur = Math.max(1, durationMs | 0);
+
+    try {
+      actuator['pulse'](amp, dur).then(function (result) {
+        console.log('[FenixWebXR] pulse result', { hand: handName, amplitude: amp, durationMs: dur, result: result });
+      }).catch(function (e) {
+        console.warn('[FenixWebXR] pulse rejected', { hand: handName, error: String(e) });
+      });
+    } catch (e) {
+      console.warn('[FenixWebXR] pulse failed', { hand: handName, error: String(e) });
     }
-    console.warn('[FenixWebXR] No supported haptic method on actuators', { hand: handName, actuatorCount: actuators.length });
   }
 });
 
